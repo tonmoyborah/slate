@@ -6,6 +6,10 @@ RECORDS = home + "/Library/Application Support/Claude/claude-code-sessions/a/b"
 PROJECTS, LIVE, LOGS = home + "/.claude/projects/x", home + "/.claude/sessions", home + "/Library/Logs/Claude"
 for d in (RECORDS, PROJECTS, LIVE, LOGS): os.makedirs(d)
 
+# Slate only believes a Codex turn is running if a process called codex was there when it began.
+codex_bin = home + "/codex"; subprocess.run(["cc", "-x", "c", "-", "-o", codex_bin], input="#include <unistd.h>\nint main(){sleep(60);}", text=True, check=True)
+running = subprocess.Popen([codex_bin]); time.sleep(.3)
+
 now, alive, dead = time.time(), os.getpid(), 999999
 ms = lambda ago: int((now - ago) * 1000)
 iso = lambda ago: datetime.datetime.fromtimestamp(now - ago, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
@@ -76,9 +80,9 @@ def codex(i, title, rows, expect, source="vscode", archived=0, first="a"):
     index.execute("INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?,?,?)", (uid(i), path, int(now - 9000), int(now - 500), source, "/x/it's here", title, None, "m", archived, first)); want[title] = expect
 start, end = lambda ago: event("task_started", ago), lambda ago: event("task_complete", ago, last_agent_message="all done")
 talk = [start(5001), says("a", 5000), end(4000)]
-codex(40, "codex working", talk + [start(601), says("# Files mentioned by the user:\n## x.png\n\n## My request for Codex:\nb", 600)], ("working", "a", "b"))
-codex(41, "codex asks", talk + [start(601), says("b", 600), call("function_call", 300, name="request_user_input")], ("needs", "a", "b"))
-codex(42, "codex question answered", talk + [start(601), says("b", 600), call("function_call", 300, name="request_user_input"), call("function_call_output", 200)], ("working", "a", "b"))
+codex(40, "codex working", talk + [start(0), says("# Files mentioned by the user:\n## x.png\n\n## My request for Codex:\nb", 0)], ("working", "a", "b"))
+codex(41, "codex asks", talk + [start(0), says("b", 0), call("function_call", 0, name="request_user_input")], ("needs", "a", "b"))
+codex(42, "codex question answered", talk + [start(0), says("b", 0), call("function_call", 0, name="request_user_input"), call("function_call_output", 0)], ("working", "a", "b"))
 codex(43, "codex unread", talk, ("done", "a", "a")); codex(44, "codex seen", talk, ("idle", "a", "a"))
 codex(45, "codex died mid-turn", [start(9e7), says("a", 9e7 - 1)], ("idle", "a", "a"))
 codex(46, "codex failed", [start(601), event("user_message", 600, message="a"), says("a", 600), event("error", 550, message="Usage limit"), end(500)], ("failed", "a", "a"))
@@ -92,9 +96,6 @@ history.execute("INSERT INTO thread_turns VALUES (?,?,?,?,?,?,?,?)", (uid(47), "
 state.execute("INSERT INTO settings VALUES ('global', 'electron-thread-read-state-v1', ?)", (json.dumps(dict(version=1, unreadByIdentity=dict(me=dict(local=[uid(43)])))),))
 for d in (index, history, state): d.commit()
 history.close(); state.close()      # the index stays open, as it is while Codex runs
-# Slate looks for a process called codex that is older than the turn.
-codex_bin = home + "/codex"; subprocess.run(["cc", "-x", "c", "-", "-o", codex_bin], input="#include <unistd.h>\nint main(){sleep(60);}", text=True, check=True)
-running = subprocess.Popen([codex_bin]); time.sleep(.3)
 def files(): return {f: (os.stat(f"{CODEX}/{f}").st_mtime_ns, os.stat(f"{CODEX}/{f}").st_size) for f in sorted(os.listdir(CODEX))}
 before = files()
 open(LOGS + "/main.log", "w").write("\n".join(log) + "\n")
