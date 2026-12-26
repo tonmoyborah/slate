@@ -1,5 +1,5 @@
 """Builds a fake home folder with one thread per situation and checks what Slate makes of each."""
-import datetime, json, os, subprocess, sys, tempfile, time
+import datetime, json, os, sqlite3, subprocess, sys, tempfile, time
 
 home = tempfile.mkdtemp(prefix="slate-test-")
 RECORDS = home + "/Library/Application Support/Claude/claude-code-sessions/a/b"
@@ -56,9 +56,50 @@ write(20, [human("typed in terminal", 5000, entry="cli"), dict(type="ai-title", 
 write(23, [human("odd folder", 5000, entry="cli", cwd="/x/a\x1b[201~\nb"), dict(type="ai-title", aiTitle="odd folder name")]); want["odd folder name"] = ("idle", "odd folder", "odd folder")
 write(21, [human("from a script", 5000, entry="sdk-cli"), dict(type="ai-title", aiTitle="script run")]); want["script run"] = None
 write(22, [human("live in terminal", 5000, entry="cli"), dict(type="ai-title", aiTitle="live terminal thread")]); process(22, "busy", alive); want["live terminal thread"] = ("working", "live in terminal", "live in terminal")
+
+# Codex: an index of threads, a file for each recent one, and a database for older ones whose files are compressed
+CODEX = home + "/.codex"; os.makedirs(CODEX + "/sessions")
+db = lambda name: sqlite3.connect(f"{CODEX}/{name}")
+index, history, state = db("state_5.sqlite"), db("thread_history_1.sqlite"), db(".codex-global-state.sqlite")
+index.execute("PRAGMA journal_mode=WAL")
+index.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT, created_at INTEGER, updated_at INTEGER, source TEXT, cwd TEXT, title TEXT, name TEXT, model TEXT, archived INTEGER, first_user_message TEXT)")
+history.execute("CREATE TABLE thread_turns (thread_id, turn_id, rollout_ordinal, status, error_json, started_at INTEGER, completed_at INTEGER, final_agent_item_id)")
+history.execute("CREATE TABLE thread_items (thread_id, turn_id, item_id, rollout_ordinal, created_at_ms INTEGER, item_type, item_json)")
+state.execute("CREATE TABLE settings (scope TEXT, key TEXT, value TEXT)")
+def event(kind, ago, **more): return dict(timestamp=iso(ago), type="event_msg", payload=dict(type=kind, **more))
+def says(text, ago): return event("item_completed", ago, item=dict(type="UserMessage", content=[dict(type="text", text=text)]))
+def call(kind, ago, **more): return dict(timestamp=iso(ago), type="response_item", payload=dict(type=kind, call_id="c1", **more))
+def codex(i, title, rows, expect, source="vscode", archived=0, first="a"):
+    path = f"{CODEX}/sessions/rollout-{uid(i)}.jsonl"
+    if rows:
+        with open(path, "w") as f: f.writelines(json.dumps(r, separators=(",", ":")) + "\n" for r in rows)
+    index.execute("INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?,?,?)", (uid(i), path, int(now - 9000), int(now - 500), source, "/x/it's here", title, None, "m", archived, first)); want[title] = expect
+start, end = lambda ago: event("task_started", ago), lambda ago: event("task_complete", ago, last_agent_message="all done")
+talk = [start(5001), says("a", 5000), end(4000)]
+codex(40, "codex working", talk + [start(601), says("# Files mentioned by the user:\n## x.png\n\n## My request for Codex:\nb", 600)], ("working", "a", "b"))
+codex(41, "codex asks", talk + [start(601), says("b", 600), call("function_call", 300, name="request_user_input")], ("needs", "a", "b"))
+codex(42, "codex question answered", talk + [start(601), says("b", 600), call("function_call", 300, name="request_user_input"), call("function_call_output", 200)], ("working", "a", "b"))
+codex(43, "codex unread", talk, ("done", "a", "a")); codex(44, "codex seen", talk, ("idle", "a", "a"))
+codex(45, "codex died mid-turn", [start(9e7), says("a", 9e7 - 1)], ("idle", "a", "a"))
+codex(46, "codex failed", [start(601), event("user_message", 600, message="a"), says("a", 600), event("error", 550, message="Usage limit"), end(500)], ("failed", "a", "a"))
+codex(47, "codex compressed", None, ("idle", "old first", "old last"))
+codex(48, "codex archived", talk, None, archived=1); codex(49, "codex helper", talk, None, source='{"subagent":"review"}')
+codex(50, "codex terminal", talk, ("idle", "a", "a"), source="cli")
+for n, text in enumerate(["old first", "old last"]):
+    history.execute("INSERT INTO thread_items VALUES (?,?,?,?,?,?,?)", (uid(47), "t", str(n), n, ms(5000 - n * 1000), "userMessage", json.dumps(dict(content=[dict(type="text", text=text)]))))
+history.execute("INSERT INTO thread_items VALUES (?,?,?,?,?,?,?)", (uid(47), "t", "z", 9, ms(3000), "agentMessage", json.dumps(dict(text="old answer"))))
+history.execute("INSERT INTO thread_turns VALUES (?,?,?,?,?,?,?,?)", (uid(47), "t", 0, "completed", None, int(now - 5000), int(now - 3000), "z"))
+state.execute("INSERT INTO settings VALUES ('global', 'electron-thread-read-state-v1', ?)", (json.dumps(dict(version=1, unreadByIdentity=dict(me=dict(local=[uid(43)])))),))
+for d in (index, history, state): d.commit()
+history.close(); state.close()      # the index stays open, as it is while Codex runs
+# Slate looks for a process called codex that is older than the turn.
+codex_bin = home + "/codex"; subprocess.run(["cc", "-x", "c", "-", "-o", codex_bin], input="#include <unistd.h>\nint main(){sleep(60);}", text=True, check=True)
+running = subprocess.Popen([codex_bin]); time.sleep(.3)
+def files(): return {f: (os.stat(f"{CODEX}/{f}").st_mtime_ns, os.stat(f"{CODEX}/{f}").st_size) for f in sorted(os.listdir(CODEX))}
+before = files()
 open(LOGS + "/main.log", "w").write("\n".join(log) + "\n")
 
-run = subprocess.run([os.path.abspath(sys.argv[1])], env={**os.environ, "CFFIXED_USER_HOME": home}, capture_output=True, text=True)
+run = subprocess.run([os.path.abspath(sys.argv[1])], env={**os.environ, "CFFIXED_USER_HOME": home}, capture_output=True, text=True); running.kill(); after = files()
 cards = json.loads(run.stdout); got = {c["title"]: c for c in cards}; bad = 0
 def check(name, ok, detail=""):
     global bad; bad += not ok; print("ok  " if ok else "FAIL", name, "" if ok else detail)
@@ -69,4 +110,8 @@ check("runs of one task share a card", len(got["daily job"].get("runs", [])) == 
 check("resume command is safely quoted", got["terminal thread"].get("resume") == f"cd '/x/it'\\''s here' && claude --resume {uid(20)}", got["terminal thread"].get("resume"))
 check("control characters never reach the resume command", got["odd folder name"].get("resume") == f"claude --resume {uid(23)}", got["odd folder name"].get("resume"))
 check("a live terminal thread offers no resume", "resume" not in got["live terminal thread"])
+check("codex resume command", got["codex terminal"].get("resume") == f"cd '/x/it'\\''s here' && codex resume {uid(50)}", got["codex terminal"].get("resume"))
+check("codex link", got["codex seen"]["link"] == f"codex://threads/{uid(44)}", got["codex seen"]["link"])
+check("codex answer from history", got["codex compressed"]["recap"] == "old answer", got["codex compressed"]["recap"])
+check("nothing in Codex's folder was touched", before == after, f"{before} {after}")
 print(f"{bad} failed" if bad else "all passed"); sys.exit(bool(bad))

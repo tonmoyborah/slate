@@ -11,6 +11,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // ── words ────────────────────────────────────────────────────────────────
 const LIGHT = { needs: [1, .74, .36], working: [.60, .85, 1], done: [.50, .93, .74], failed: [1, .50, .46], idle: [1, 1, 1] };
 const MODE = { needs: 2, working: 1, done: 3, failed: 2, idle: 0 }, RANK = { needs: 0, failed: 1, working: 2, done: 3, idle: 4 };
+const maker = d => d.app === 'codex' ? 'Codex' : 'Claude';
+// Which app a thread belongs to: a spark for Claude, a prompt for Codex. Plain shapes, not either company's logo.
+const MARK = { Claude: 'M8 2.2v11.6M2.2 8h11.6M3.9 3.9l8.2 8.2M12.1 3.9l-8.2 8.2', Codex: 'M3 4.2 7 8l-4 3.8M8.6 12h4.6' };
+function mark(e, d) { const m = maker(d); if (e.title === m) return; e.title = m; e.dataset.app = m; e.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${MARK[m]}"/></svg>`; }
 const date = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 function span(ms) { const m = Math.floor(ms / 6e4); return m < 1 ? '' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; }
 function ago(t) { const d = Date.now() - t; if (d < 6e4) return 'just now'; return d < 7 * DAY ? span(d) + ' ago' : date(t); }
@@ -64,7 +68,7 @@ const feel = {
 // ── cards ────────────────────────────────────────────────────────────────
 function make(d) {
   const e = el('div', 'card'); e.tabIndex = 0; e.setAttribute('role', 'group'); e.dataset.id = d.id;
-  const top = el('span', 'top'), n = el('span', 'n'), t = el('h2'), s = el('span', 'st'); top.append(n, t, s);
+  const top = el('span', 'top'), n = el('span', 'n'), t = el('h2'), s = el('span', 'st'), app = el('span', 'app'); mark(app, d); top.append(n, app, t, s);
   const th = el('div', 'thread'), line = el('span', 'line'); const flow = el('i'); line.append(flow);
   const msg = c => { const m = el('div', 'm ' + c), k = el('small'), p = el('p'); m.append(k, p); return { m, k, p }; };
   const a = msg('a'), b = msg('b'), note = el('div', 'note'); th.append(line, a.m, b.m); const tick = el('button', 'tick'); tick.type = 'button'; tick.tabIndex = -1; tick.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="ok" d="M3.6 8.4 6.7 11.4 12.5 5"/><path class="back" d="M6.2 4 3.4 6.8l2.8 2.8M3.8 6.8h5.4a3.2 3.2 0 0 1 0 6.4H7"/></svg>';
@@ -84,7 +88,7 @@ function fill(c) {
   if (a) { put(c.a.k, la); put(c.a.p, glance(a.text)); }
   if (b) { put(c.b.k, lb + ago(b.at)); put(c.b.p, glance(b.text)); }
   put(c.note, d.note || ''); c.note.hidden = !d.note;
-  c.e.setAttribute('aria-label', `${d.title}. ${status(d)}. ${d.note || ''} ${a ? 'First: ' + glance(a.text) + '.' : ''} ${b ? 'Last: ' + glance(b.text) : ''}`);
+  c.e.setAttribute('aria-label', `${d.title}. ${maker(d)}. ${status(d)}. ${d.note || ''} ${a ? 'First: ' + glance(a.text) + '.' : ''} ${b ? 'Last: ' + glance(b.text) : ''}`);
 }
 /** Fit the thread line and the number of text rows to each card. Reads first, then writes. */
 function fit(list) {
@@ -94,7 +98,7 @@ function fit(list) {
 
 function arrange(refit = false) {
   const q = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = d => `${d.title} ${d.folder} ${d.first?.text || ''} ${d.last?.text || ''} ${d.note} ${d.detail}`.toLowerCase();
+  const hay = d => `${d.title} ${maker(d)} ${d.folder} ${d.first?.text || ''} ${d.last?.text || ''} ${d.note} ${d.detail}`.toLowerCase();
   const pool = q.length ? all.filter(d => { const h = hay(d); return q.every(w => h.includes(w)); }) : all.filter(d => inFilter(d, filter));
   pool.sort((a, b) => RANK[a.status] - RANK[b.status] || b.active - a.active); shown = pool.map(d => d.id);
 
@@ -114,7 +118,7 @@ function arrange(refit = false) {
   // Tab and screen readers follow the same order the eye does.
   const order = shown.join(); if (order !== wall.order) { wall.order = order; const act = document.activeElement; $('#wall').append(...shown.map(id => cards.get(id).e)); if (act?.classList.contains('card')) act.focus({ preventScroll: true }); }
   const rows = Math.ceil(shown.length / wall.cols); maxScroll = Math.max(0, TOP + rows * (h + GAP) + 10 - H);
-  $('#empty').hidden = !!shown.length; put($('#empty'), !loaded ? 'Reading your threads…' : !all.length ? 'No Claude threads found on this Mac. If macOS asked to let Slate read files from other apps, allow it and reopen Slate.' : q.length ? `Nothing matches “${query}”.` : EMPTY[filter]); bar();
+  $('#empty').hidden = !!shown.length; put($('#empty'), !loaded ? 'Reading your threads…' : !all.length ? 'No Claude or Codex threads found on this Mac. If macOS asked to let Slate read files from other apps, allow it and reopen Slate.' : q.length ? `Nothing matches “${query}”.` : EMPTY[filter]); bar();
 }
 
 /** New truth from disk. */
@@ -159,8 +163,8 @@ function pick(k) { if (query) { query = ''; $('#q').value = ''; } filter = k; sc
 let fA = 0, fV = 0, box = { x: 0, y: 0, w: 0, h: 0 };
 function detail() {
   const c = cards.get(focus); if (!c) return; const d = c.d, B = $('#f-body'), keepTop = B.dataset.id === d.id ? B.scrollTop : 0; $('#focus').dataset.s = d.status;
-  put($('#f-n'), c.n.textContent); put($('#f-title'), d.title); put($('#f-status'), status(d));
-  put($('#f-meta'), [d.folder || (d.terminal ? 'Terminal' : 'No folder'), d.runs ? `${d.runs.length} ${d.runs.length > 1 ? 'runs' : 'run'}` : `${d.count} ${d.count === 1 ? 'message' : 'messages'} from you`, d.pr && 'PR ' + d.pr, d.runs ? 'latest ' + ago(d.runs[0].at) : d.created && 'started ' + date(d.created)].filter(Boolean).join('  ·  '));
+  put($('#f-n'), c.n.textContent); mark($('#f-app'), d); put($('#f-title'), d.title); put($('#f-status'), status(d));
+  put($('#f-meta'), [maker(d), d.folder || (d.terminal ? 'Terminal' : 'No folder'), d.runs ? `${d.runs.length} ${d.runs.length > 1 ? 'runs' : 'run'}` : `${d.count} ${d.count === 1 ? 'message' : 'messages'} from you`, d.pr && 'PR ' + d.pr, d.runs ? 'latest ' + ago(d.runs[0].at) : d.created && 'started ' + date(d.created)].filter(Boolean).join('  ·  '));
   B.replaceChildren(); B.dataset.id = d.id;
   const th = el('div', 'thread'), line = el('span', 'line'); line.append(el('i')); th.append(line);
   const one = !d.last || d.first && d.first.at === d.last.at;
@@ -172,8 +176,8 @@ function detail() {
   const block = (label, text) => { const s = el('div', 'stand'); s.append(el('small', '', label)); if (text) s.append(el('p', '', text)); B.append(s); return s; };
   if (d.note) block(d.status === 'failed' ? 'Why it stopped' : 'What it needs from you', d.note);
   if (d.runs) { const s = block('Runs'), r = el('div', 'runs'); for (const x of d.runs.slice(0, 12)) { const b = el('button'); b.type = 'button'; b.append(el('span', '', ago(x.at)), el('span', '', x.text || 'No summary')); b.onclick = () => launch(d, x.link); r.append(b); } s.append(r); }
-  else if (d.status !== 'working' && (d.recap || d.detail)) block('Where Claude left it', d.recap || d.detail);
-  $('#f-open').hidden = !d.link && !d.resume; put($('#f-open span'), d.link ? 'Open in Claude' : 'Copy resume command'); put($('#f-hide'), isDone(d) ? 'Bring back' : 'Done'); $('#f-hide').hidden = d.status === 'working';
+  else if (d.status !== 'working' && (d.recap || d.detail)) block(`Where ${maker(d)} left it`, d.recap || d.detail);
+  $('#f-open').hidden = !d.link && !d.resume; put($('#f-open span'), d.link ? 'Open in ' + maker(d) : 'Copy resume command'); put($('#f-hide'), isDone(d) ? 'Bring back' : 'Done'); $('#f-hide').hidden = d.status === 'working';
   const f = $('#focus'); f.hidden = false; f.style.width = Math.min(760, W - 80) + 'px'; f.style.maxHeight = H - 130 + 'px';
   const h = f.offsetHeight; box = { w: f.offsetWidth, h, x: W / 2, y: Math.max(TOP - 6 + h / 2, H * .5) };
   const bs = th.querySelectorAll('.m'); line.style.height = bs.length > 1 ? bs[1].offsetTop - 12 + 'px' : 0; B.scrollTop = keepTop;
@@ -190,7 +194,7 @@ function launch(d, link = d.link) {
     mac ? send('copy', { text: d.resume }) : navigator.clipboard?.writeText(d.resume).catch(() => {}); feel.press(); shut(); return toast('Copied. Paste it in Terminal to pick this thread up again.');
   }
   const c = cards.get(d.id); if (c) splash(c.x, focus ? c.y : c.y - scroll, 1); feel.open();
-  mac ? send('open', { url: link }) : toast('Opens this thread in Claude'); setTimeout(shut, 260);
+  mac ? send('open', { url: link }) : toast('Opens this thread in ' + maker(d)); setTimeout(shut, 260);
 }
 function step(k) { const i = shown.indexOf(focus); if (i < 0 || !shown.length) return; const id = shown[(i + k + shown.length) % shown.length]; openUp(id, k > 0 ? W * .8 : W * .2, H / 2); reveal(id); }
 let undo = null;

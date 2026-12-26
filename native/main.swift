@@ -142,7 +142,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         case "zoomWindow": window.zoom(nil)
         case "open":
             // Only ever a link to one of the user's own threads.
-            guard let s = b["url"] as? String, s.range(of: "^claude://claude\\.ai/epitaxy/local_[A-Za-z0-9-]+$", options: .regularExpression) != nil, let u = URL(string: s) else { return }
+            guard let s = b["url"] as? String, s.range(of: "^(claude://claude\\.ai/epitaxy/local_[A-Za-z0-9-]+|codex://threads/[0-9A-Fa-f-]+)\\z", options: .regularExpression) != nil, let u = URL(string: s) else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { NSWorkspace.shared.open(u) }
         default: break
         }

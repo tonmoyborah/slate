@@ -7,13 +7,21 @@ typealias JSON = [String: Any]
 private let iso: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
 }()
-private func ms(_ s: Any?) -> Double {
+func ms(_ s: Any?) -> Double {
     guard let s = s as? String, let d = iso.date(from: s) else { return 0 }
     return d.timeIntervalSince1970 * 1000
 }
-private func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
+func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
 
 struct Msg { var text: String; var at: Double }
+func put(_ m: Msg?) -> JSON? { m.map { ["text": $0.text, "at": $0.at] } }
+
+/// The command that picks a Terminal thread up again, starting from its folder.
+func resume(_ command: String, in cwd: String) -> String {
+    // This gets pasted into Terminal, where control characters in a folder's name could act as key presses.
+    if cwd.isEmpty || cwd.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) { return command }
+    return "cd '" + cwd.replacingOccurrences(of: "'", with: "'\\''") + "' && " + command
+}
 
 // MARK: - Turning a raw transcript record into the words the person typed
 
@@ -81,35 +89,28 @@ enum Words {
     }
 }
 
-// MARK: - One transcript, read once and then only as it grows
+// MARK: - A file of JSON lines, read once and then only as it grows
 
-final class Transcript {
+class LineReader {
     let path: String
     private var offset = 0
     private var inode: UInt64 = 0
-    private(set) var first: Msg?, last: Msg?, brief: Msg?
-    private(set) var count = 0
-    private(set) var lastAssistant: Double = 0
-    private(set) var title = "", cwd = ""
+    private(set) var changedAt: Double = 0
 
     init(path: String) { self.path = path }
 
-    private static let kUser = Array("\"type\":\"user\"".utf8)
-    private static let kQueued = Array("\"queued_command\"".utf8)
-    private static let kAssistant = Array("\"type\":\"assistant\"".utf8)
-    private static let kResult = Array("\"type\":\"tool_result\"".utf8)
-    private static let kTitle = Array("Title\":".utf8)
-
-    private func has(_ p: UnsafeRawPointer, _ n: Int, _ k: [UInt8]) -> Bool { memmem(p, n, k, k.count) != nil }
+    /// Forget everything: the file was replaced.
+    func reset() {}
+    func line(_ p: UnsafeRawPointer, _ n: Int) {}
+    /// Called after the new lines, while they can still be read.
+    func finish() {}
 
     /// Returns true when something was read.
     @discardableResult func update() -> Bool {
         var st = stat()
         guard stat(path, &st) == 0 else { return false }
-        let size = Int(st.st_size)
-        if st.st_ino != inode || size < offset {
-            offset = 0; first = nil; last = nil; brief = nil; count = 0; lastAssistant = 0; inode = st.st_ino
-        }
+        let size = Int(st.st_size); changedAt = Double(st.st_mtimespec.tv_sec) * 1000
+        if st.st_ino != inode || size < offset { offset = 0; inode = st.st_ino; reset() }
         guard size > offset else { return false }
         let fd = open(path, O_RDONLY); guard fd >= 0 else { return false }
         defer { close(fd) }
@@ -119,26 +120,48 @@ final class Transcript {
 
         var cur = UnsafeRawPointer(map) + (offset - base)
         let end = UnsafeRawPointer(map) + len
-        var tail: (UnsafeRawPointer, Int)?
         while cur < end {
             guard let nl = memchr(cur, 10, end - cur) else { break }      // an unfinished last line waits for next time
             let n = UnsafeRawPointer(nl) - cur
-            if n > 20 { line(cur, n, &tail) }
+            if n > 20 { line(cur, n) }
             cur += n + 1
         }
-        if let (p, n) = tail, let d = parse(p, n) { lastAssistant = max(lastAssistant, ms(d["timestamp"])) }
+        finish()
         offset = base + (cur - UnsafeRawPointer(map))
         return true
     }
 
-    private func parse(_ p: UnsafeRawPointer, _ n: Int) -> JSON? {
+    final func has(_ p: UnsafeRawPointer, _ n: Int, _ k: [UInt8]) -> Bool { memmem(p, n, k, k.count) != nil }
+    final func parse(_ p: UnsafeRawPointer, _ n: Int) -> JSON? {
         let d = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: p), count: n, deallocator: .none)
         return (try? JSONSerialization.jsonObject(with: d)) as? JSON
+    }
+}
+
+// MARK: - One Claude transcript
+
+final class Transcript: LineReader {
+    private(set) var first: Msg?, last: Msg?, brief: Msg?
+    private(set) var count = 0
+    private(set) var lastAssistant: Double = 0
+    private(set) var title = "", cwd = ""
+    private var tail: (UnsafeRawPointer, Int)?
+
+    private static let kUser = Array("\"type\":\"user\"".utf8)
+    private static let kQueued = Array("\"queued_command\"".utf8)
+    private static let kAssistant = Array("\"type\":\"assistant\"".utf8)
+    private static let kResult = Array("\"type\":\"tool_result\"".utf8)
+    private static let kTitle = Array("Title\":".utf8)
+
+    override func reset() { first = nil; last = nil; brief = nil; count = 0; lastAssistant = 0 }
+    override func finish() {
+        if let (p, n) = tail, let d = parse(p, n) { lastAssistant = max(lastAssistant, ms(d["timestamp"])) }
+        tail = nil
     }
 
     /// A record names its type before a person's message and after an agent's, so only the ends of a line need
     /// searching. Lines run to megabytes; this is what makes the first read quick.
-    private func line(_ p: UnsafeRawPointer, _ n: Int, _ tail: inout (UnsafeRawPointer, Int)?) {
+    override func line(_ p: UnsafeRawPointer, _ n: Int) {
         let head = min(n, 2000), foot = min(n, 4000)
         if has(p, head, Self.kUser) || has(p + (n - foot), foot, Self.kUser) {
             if has(p, n, Self.kResult) { return }
@@ -229,11 +252,11 @@ final class Engine {
     private var paths: [String: String] = [:]
     private var missed = Set<String>(), looked = Date.distantPast
     private var lone: [String: String] = [:], swept = Date.distantPast, origin: [String: Bool] = [:]
-    private let approvals = Approvals()
+    private let approvals = Approvals(), codex = Codex()
 
     var watched: [String] {
         [home + "/.claude/sessions", home + "/.claude/projects",
-         home + "/Library/Application Support/Claude/claude-code-sessions", home + "/Library/Logs/Claude"]
+         home + "/Library/Application Support/Claude/claude-code-sessions", home + "/Library/Logs/Claude", codex.watched]
     }
 
     private func ls(_ p: String) -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: p)) ?? [] }
@@ -352,14 +375,12 @@ final class Engine {
         for id in Set(open.keys).union(lone.keys) where !known.contains(id) {
             if let c = terminal(id, open[id]) { cards.append(c) }
         }
-        return stack(cards.filter { $0["first"] != nil || $0["status"] as? String == "working" || $0["status"] as? String == "needs" })
+        return codex.cards() + stack(cards.filter { $0["first"] != nil || $0["status"] as? String == "working" || $0["status"] as? String == "needs" })
     }
 
     private func cliIds(_ r: JSON) -> [String] {
         ((r["priorCliSessionIds"] as? [String]) ?? []) + [r["cliSessionId"] as? String].compactMap { $0 }
     }
-
-    private func put(_ m: Msg?) -> JSON? { m.map { ["text": $0.text, "at": $0.at] } }
 
     private func folder(_ cwd: String) -> String {
         if cwd.contains("/scratch-workspaces/") { return "" }
@@ -417,10 +438,7 @@ final class Engine {
                        "count": t.count, "active": active, "created": first.at, "model": "", "folder": folder(cwd), "detail": "", "recap": "", "link": "", "terminal": true]
         c["first"] = put(first); c["last"] = put(t.last)
         if l == nil, id.range(of: "^[0-9A-Za-z-]+$", options: .regularExpression) != nil {
-            // This gets pasted into Terminal, where control characters in a folder's name could act as key presses.
-            let odd = cwd.unicodeScalars.contains { $0.properties.generalCategory == .control }
-            let dir = cwd.isEmpty || odd ? "" : "cd '" + cwd.replacingOccurrences(of: "'", with: "'\\''") + "' && "
-            c["resume"] = dir + "claude --resume " + id
+            c["resume"] = resume("claude --resume " + id, in: cwd)
         }
         return c
     }

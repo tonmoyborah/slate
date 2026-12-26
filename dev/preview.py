@@ -11,6 +11,8 @@ THREADS = [
     ("Launch page copy", "needs", 1 * D, 2 * H, "Draft three directions for the launch page headline. Plain words, no hype.", "Second one is closest. Make it shorter and lose the exclamation mark.", dict(note="Which of the two shorter versions should I use?", folder="site", count=6)),
     ("Search is slow on big accounts", "working", 5 * H, 4 * M, "Search takes 8 seconds for accounts with more than 50k items. Profile it and tell me where the time goes.", "Add the index and rerun the same benchmark so we can compare.", dict(folder="api", count=12)),
     ("Move tests to the new runner", "working", 2 * D, 22 * M, "We have 900 tests on the old runner. Move them over in batches, one PR per folder.", "Next folder. Skip the snapshot ones, I will look at those myself.", dict(folder="api", count=31)),
+    ("Tidy up the photo importer", "working", 3 * H, 9 * M, "The importer drops photos taken in portrait. Find out where the rotation is lost.", "Keep the original file untouched and write a copy.", dict(app="codex", folder="photos", count=5)),
+    ("Compare the two parsers", "done", 8 * H, 1.5 * H, "Compare the old and new parser on the sample files and tell me where they differ.", "Only list differences that change the output.", dict(app="codex", folder="parser", count=3, detail="Three differences change the output, all in how empty lines are handled.")),
     ("Morning metrics", "done", 9 * D, 1 * H, "Every weekday at 9, pull signups, activation and churn, and post a short summary.", None, dict(task="metrics", auto=True, runs=6, detail="Signups up 4% on last week, churn flat, activation steady at 61%.")),
     ("Onboarding emails", "done", 6 * H, 50 * M, "Rewrite the five onboarding emails so each one asks for a single thing.", "Good. Do the same for the win-back email and show me all six together.", dict(folder="lifecycle", count=8)),
     ("Dark mode contrast pass", "idle", 1 * D, 5 * H, "Check every screen in dark mode for text that fails contrast and list the worst ten.", "Fix the top five. Leave the charts for now.", dict(folder="web", count=7, pr="482")),
@@ -31,7 +33,7 @@ def cards():
     for i, (title, status, first, last, a, b, more) in enumerate(THREADS):
         more = dict(more); runs = more.pop("runs", 0); auto = more.pop("auto", False); term = more.get("terminal")
         c = dict(id=f"demo-{i}", title=title, status=status, since=at(last), note="", count=1, active=at(last), created=at(first), model="", folder="",
-                 detail="", recap="", link="" if term else f"claude://claude.ai/epitaxy/local_demo-{i}", first=dict(text=a, at=at(first)), last=dict(text=b, at=at(last)) if b else (None if auto else dict(text=a, at=at(first))))
+                 detail="", recap="", link="" if term else f"codex://threads/{i}" if more.get("app") else f"claude://claude.ai/epitaxy/local_demo-{i}", first=dict(text=a, at=at(first)), last=dict(text=b, at=at(last)) if b else (None if auto else dict(text=a, at=at(first))))
         c.update(more)
         if auto: c.update(auto=True, runs=[dict(id=f"run-{n}", status="idle", at=at(last + n * D), text=c["detail"], link=c["link"]) for n in range(runs)])
         if term: c["resume"] = f"claude --resume demo-{i}"

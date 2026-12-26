@@ -53,6 +53,9 @@ button, input { font: inherit; color: inherit; background: none; border: 0; padd
 .card .top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
 .card .n { color: var(--low); font-variant-numeric: tabular-nums; font-weight: 510; }
 .card h2 { flex: 1; font: 600 13.5px/19px -apple-system, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.05px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app { flex: none; align-self: center; width: 13px; height: 13px; color: #b9d2ff; opacity: .8; } .app[data-app=Claude] { color: #f0b795; }
+.app svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#f-app { width: 18px; height: 18px; }
 .st { flex: none; font-size: 12px; font-weight: 510; color: var(--low); font-variant-numeric: tabular-nums; }
 [data-s=needs] .st { color: var(--needs); } [data-s=working] .st { color: var(--working); }
 [data-s=done] .st { color: var(--done); } [data-s=failed] .st { color: var(--failed); }

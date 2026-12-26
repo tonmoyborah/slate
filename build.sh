@@ -9,7 +9,7 @@ archs=($(uname -m)); [[ "$1" == --universal ]] && archs=(arm64 x86_64)
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 parts=(); jobs_=()
 for a in $archs; do
-  swiftc -O -swift-version 5 -target "$a-apple-macos14.0" native/Engine.swift native/main.swift \
+  swiftc -O -swift-version 5 -target "$a-apple-macos14.0" native/Engine.swift native/Codex.swift native/main.swift \
     -o "build/Slate-$a" -framework AppKit -framework WebKit -framework Carbon &
   jobs_+=($!); parts+=("build/Slate-$a")
 done

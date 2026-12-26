@@ -14,7 +14,7 @@ var failed = 0
 func check(_ name: String, _ ok: Bool, _ detail: String) { print(ok ? "ok  " : "FAIL", name, "(\(detail))"); if !ok { failed += 1 } }
 func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
 @MainActor func js(_ s: String) async -> Any? {
-    do { return try await web.callAsyncJavaScript(s, arguments: [:], in: nil, contentWorld: .page) } catch { print("page error:", error); return nil }
+    do { return try await web.callAsyncJavaScript(s, arguments: [:], in: nil, contentWorld: .page) } catch { check("the page runs without errors", false, "\(error)"); return nil }
 }
 /// Frames drawn per second, from now and for `s` seconds.
 @MainActor func rate(_ s: Double) async -> Double {
