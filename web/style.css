@@ -10,6 +10,14 @@ body { color: var(--ink); font: 13px/1.4 -apple-system, "SF Pro Text", system-ui
 button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; outline: 0; }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
+/* plain tiles, for when there are no graphics to draw the glass with */
+.flat { background: linear-gradient(#14232b, #1c1a1d); }
+.flat #gl { visibility: hidden; }
+.flat .card, .flat #bar .pane, .flat #focus { background: #1b242b; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.flat .card { border-radius: 20px; } .flat #focus { border-radius: 28px; }
+.flat .card:hover, .flat .card:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
+.flat .card[data-s=needs] { box-shadow: inset 0 0 0 1.5px var(--needs); }
+
 /* top bar: its panes are drawn by the same glass as the cards */
 #bar { position: fixed; z-index: 5; inset: 0 0 auto 0; height: 64px; padding: 14px 24px 0 94px; display: flex; gap: 10px; align-items: flex-start; }
 #bar .pane { height: 36px; border-radius: 18px; display: flex; align-items: center; flex: none; }
@@ -70,10 +78,8 @@ button, input { font: inherit; color: inherit; background: none; border: 0; padd
 .m.b p { font-size: 14px; line-height: 19px; letter-spacing: -.08px; -webkit-line-clamp: var(--lines, 3); }
 .line { position: absolute; left: 2.5px; top: 13px; width: 1px; height: 0; background: rgba(255,255,255,.26); overflow: hidden; }
 .line i { display: none; position: absolute; inset: 0 0 auto 0; height: 60%; background: linear-gradient(transparent, var(--working)); }
-[data-s=working] .line { width: 1.5px; } [data-s=working] .line i { display: block; animation: flow 1.5s cubic-bezier(.5,0,.4,1) infinite; }
+[data-s=working] .line { width: 1.5px; } [data-s=working] .line i { display: block; }
 [data-s=working] .m.b::before { background: var(--working); box-shadow: 0 0 10px var(--working); }
-.rest .line i { animation-play-state: paused; }
-@keyframes flow { from { transform: translateY(-100%); } to { transform: translateY(270%); } }
 .note { flex: none; margin-top: 7px; font-size: 12.5px; line-height: 17px; font-weight: 510; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 [data-s=needs] .note { color: var(--needs); } [data-s=failed] .note { color: var(--failed); }
 
@@ -115,4 +121,4 @@ kbd { font: inherit; opacity: .55; margin-left: 5px; } .sp { flex: 1; }
 #toast button { margin-left: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 1080px) { #bar { gap: 8px; padding-right: 16px; } #filters button { padding: 0 9px; } }
-@media (prefers-reduced-motion: reduce) { .line i { animation: none !important; } * { transition-duration: .01s !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }

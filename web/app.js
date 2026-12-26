@@ -65,11 +65,11 @@ const feel = {
 function make(d) {
   const e = el('div', 'card'); e.tabIndex = 0; e.setAttribute('role', 'group'); e.dataset.id = d.id;
   const top = el('span', 'top'), n = el('span', 'n'), t = el('h2'), s = el('span', 'st'); top.append(n, t, s);
-  const th = el('div', 'thread'), line = el('span', 'line'); line.append(el('i'));
+  const th = el('div', 'thread'), line = el('span', 'line'); const flow = el('i'); line.append(flow);
   const msg = c => { const m = el('div', 'm ' + c), k = el('small'), p = el('p'); m.append(k, p); return { m, k, p }; };
   const a = msg('a'), b = msg('b'), note = el('div', 'note'); th.append(line, a.m, b.m); const tick = el('button', 'tick'); tick.type = 'button'; tick.tabIndex = -1; tick.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="ok" d="M3.6 8.4 6.7 11.4 12.5 5"/><path class="back" d="M6.2 4 3.4 6.8l2.8 2.8M3.8 6.8h5.4a3.2 3.2 0 0 1 0 6.4H7"/></svg>';
   e.append(top, th, note, tick); $('#wall').append(e);
-  return { id: d.id, d, e, n, t, s, a, b, line, th, note, tick, out: false, x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0, tx: 0, ty: 0, tw: 0, th_: 0, z: .8, vz: 0, o: 0, rx: 0, ry: 0, vrx: 0, vry: 0,
+  return { id: d.id, d, e, n, t, s, a, b, line, flow, th, note, tick, out: false, x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0, tx: 0, ty: 0, tw: 0, th_: 0, z: .8, vz: 0, o: 0, rx: 0, ry: 0, vrx: 0, vry: 0,
     hov: 0, pick: 0, fresh: true, wait: 0, seed: Math.random() * 6.28, kicks: [], light: [...LIGHT[d.status]], on: false, op: -1 };
 }
 const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -99,16 +99,17 @@ function arrange(refit = false) {
   pool.sort((a, b) => RANK[a.status] - RANK[b.status] || b.active - a.active); shown = pool.map(d => d.id);
 
   const [mw, h] = SIZE[zoom], room = W - SIDE * 2; wall.cols = Math.max(1, Math.floor((room + GAP) / (mw + GAP)));
-  const w = Math.min((room - GAP * (wall.cols - 1)) / wall.cols, mw * 1.6), left = (W - (w * wall.cols + GAP * (wall.cols - 1))) / 2, on = new Set(shown), late = [];
+  const w = Math.min((room - GAP * (wall.cols - 1)) / wall.cols, mw * 1.6), left = (W - (w * wall.cols + GAP * (wall.cols - 1))) / 2, on = new Set(shown), late = []; let moved = false;
   shown.forEach((id, i) => {
     const c = cards.get(id), col = i % wall.cols, row = Math.floor(i / wall.cols);
-    c.tx = left + col * (w + GAP) + w / 2; c.ty = TOP + row * (h + GAP) + h / 2; put(c.n, String(i + 1));
+    const x = left + col * (w + GAP) + w / 2, y = TOP + row * (h + GAP) + h / 2; moved ||= !c.on || c.tx !== x || c.ty !== y || c.tw !== w || c.th_ !== h; c.tx = x; c.ty = y; put(c.n, String(i + 1));
     if (c.tw !== w || c.th_ !== h || refit) { c.tw = w; c.th_ = h; c.e.style.width = w + 'px'; c.e.style.height = h + 'px'; late.push(c); }
     if (!c.on) { c.on = true; c.out = false; c.e.hidden = false; late.push(c);
       if (c.o < .02) { c.x = c.tx; c.y = c.ty + 46; c.w = w; c.h = h; c.z = .84; c.vz = 0; c.wait = calm.matches ? 0 : Math.hypot(c.tx - ptr.x, (c.ty - scroll - ptr.y)) / 2600 + (c.fresh && !booted ? .12 : 0); }
       c.fresh = false; }
   });
-  for (const c of cards.values()) if (!on.has(c.id) && c.on) { c.on = false; if (sel === c.id) sel = null; }
+  for (const c of cards.values()) if (!on.has(c.id) && c.on) { c.on = false; moved = true; if (sel === c.id) sel = null; }
+  if (moved) stir();
   if (late.length) fit(late);
   // Tab and screen readers follow the same order the eye does.
   const order = shown.join(); if (order !== wall.order) { wall.order = order; const act = document.activeElement; $('#wall').append(...shown.map(id => cards.get(id).e)); if (act?.classList.contains('card')) act.focus({ preventScroll: true }); }
@@ -182,7 +183,7 @@ function openUp(id, x, y) {
   const c = cards.get(id); if (!c) return; if (focus && focus !== id) fA = Math.min(fA, .35);
   focus = sel = id; c.o = Math.max(c.o, .6); detail(); splash(x ?? c.x, y ?? c.y - scroll, .9); feel.open(); $('#f-open').focus({ preventScroll: true });
 }
-function shut() { if (!focus) return; focus = null; feel.shut(); document.activeElement?.blur(); }
+function shut() { if (!focus) return; focus = null; stir(); feel.shut(); document.activeElement?.blur(); }
 function launch(d, link = d.link) {
   if (!link) {      // a Terminal session: nothing to click through to, so hand over the way back in
     if (!d.resume) return toast('This one is already open in Terminal.');
@@ -208,8 +209,9 @@ const badge = () => send('badge', { n: all.filter(d => d.status === 'needs' && !
 let toastT; function toast(t, back) { const e = $('#toast'); e.replaceChildren(t); if (back) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = back; e.append(b); } e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); }
 
 // ── input ────────────────────────────────────────────────────────────────
-function splash(x, y, k) { if (calm.matches) return; glass?.splash(x, y, k);
+function splash(x, y, k) { stir(); if (calm.matches) return; glass?.splash(x, y, k);
   for (const c of cards.values()) if (c.on) { const d = Math.hypot(c.x - x, c.y - scroll - y); c.kicks.push([d / 1500, k * 1.5 * Math.exp(-d / 620)]); } }
+for (const k of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'focusin']) addEventListener(k, stir, { passive: true, capture: true });
 const cardAt = e => e.target.closest?.('.card'); let down = null;
 addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.want = 1; const id = focus ? null : cardAt(e)?.dataset.id || null; if (id !== hot) { hot = id; if (id) feel.over(); } }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => { ptr.want = 0; hot = null; });
@@ -253,18 +255,30 @@ addEventListener('keydown', e => {
 $('#q').addEventListener('input', e => { query = e.target.value.trim(); scrollTo = 0; sel = null; arrange(); });
 $('#f-open').onclick = () => launch(cards.get(focus).d); $('#f-hide').onclick = () => finish(cards.get(focus).d); $('#f-prev').onclick = () => step(-1); $('#f-next').onclick = () => step(1);
 $('#snd').onclick = e => { keep('sound', !prefs.sound); e.currentTarget.setAttribute('aria-pressed', !!prefs.sound); feel.open(); }; $('#snd').setAttribute('aria-pressed', !!prefs.sound);
-function scene(i, x, y) { glass?.go(i, x, y); keep('scene', i); document.querySelectorAll('#lenses button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); }
+function scene(i, x, y) { stir(); glass?.go(i, x, y); keep('scene', i); document.querySelectorAll('#lenses button').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); }
 SCENES.forEach((s, i) => { const b = el('button'); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.style.background = `radial-gradient(circle at 35% 25%, ${s.dot[0]}, ${s.dot[1]} 78%)`;
   b.onclick = () => { const r = b.getBoundingClientRect(); scene(i, r.x + 10, r.y + 10); feel.open(); }; $('#lenses').append(b); });
 
 // ── every frame ──────────────────────────────────────────────────────────
 function spring(o, p, v, to, k, d, dt) { o[v] += ((to - o[p]) * k - o[v] * d) * dt; o[p] += o[v] * dt; }
-let last = 0, tick = 0, awake = true;
+let last = 0, raf = 0, nap = 0, stirred = 0, pace = { front: true, seen: true, saver: false };
+/** Frames a second worth drawing now. Full speed only just after input or while tiles move: drawing the scene is what heats the Mac. */
+function rate(now) {
+  if (!pace.seen || document.hidden) return 0;
+  const quiet = now - stirred, k = pace.saver ? .5 : 1;
+  return !pace.front ? 9 * k : quiet < 2000 ? (pace.saver ? 30 : Infinity) : quiet < 6000 ? 30 * k : 15 * k;
+}
+function next() {
+  cancelAnimationFrame(raf); clearTimeout(nap); const now = performance.now(), fps = rate(now); if (!fps) return;
+  const go = () => { raf = requestAnimationFrame(frame); }, wait = 1000 / fps - (now - last) - 3;
+  wait > 0 ? nap = setTimeout(go, wait) : go();
+}
+/** Something is moving: go back to full speed at once. */
+function stir() { const was = rate(performance.now()); stirred = performance.now(); if (rate(stirred) !== was) next(); }
 const pane = (x, y, w, h, rx, ry, r, s, a, hov, mode, seed, L, s_) => [x, y, w / 2, h / 2, rx, ry, r, s, a, hov, mode, seed, L[0], L[1], L[2], s_];
 function frame(now) {
-  // behind other windows, ask for about 15 frames a second, not every one the display offers
-  awake ? requestAnimationFrame(frame) : setTimeout(() => requestAnimationFrame(frame), 60); tick++;
-  const real = Math.min(.1, (now - last) / 1000 || .016), dt = Math.min(real, .034); last = now; const still = calm.matches;
+  const full = rate(now) === Infinity, real = Math.min(.1, (now - last) / 1000 || .016), dt = Math.min(real, .034); last = now; const still = calm.matches; next();
+  if (glass?.gl.isContextLost()) lose();
   // scrolling
   const lim = clamp(scrollTo, 0, maxScroll); if (lim !== scrollTo) scrollTo = lerp(scrollTo, lim, Math.min(1, dt * 11)), Math.abs(scrollTo - lim) < .3 && (scrollTo = lim);
   scroll = lerp(scroll, scrollTo, 1 - Math.pow(.0000002, dt));
@@ -274,7 +288,8 @@ function frame(now) {
   const fEl = $('#focus'); if (!F && fA < .02 && !fEl.hidden) fEl.hidden = true;
   if (!fEl.hidden) { const a = clamp((fA - .42) / .5, 0, 1); fEl.style.opacity = F ? a : clamp((fA - .7) / .3, 0, 1); fEl.style.transform = `translate(${box.x - box.w / 2}px,${box.y - box.h / 2}px) scale(${.95 + .05 * fA})`; }
   const H_ = hot && !focus ? cards.get(hot) : null, out = [], over = [];
-  let busy = 0;
+  let busy = 0; const run = (now % 1500) / 1500, flow = still ? '' : `translateY(${(run * run * (3 - 2 * run) * 370 - 100).toFixed(1)}%)`;      // the light on a working thread's line
+  if (F?.d.status === 'working') $('#f-body .line i').style.transform = flow;
   for (const c of cards.values()) {
     if (c.d.status === 'working') busy++;
     if (!c.on && c.o < .01) { if (!c.e.hidden) { c.e.hidden = true; c.o = 0; } continue; }
@@ -298,6 +313,7 @@ function frame(now) {
     // the words ride on the glass, and step back when a thread is open
     const op = Math.round((isF ? clamp(1 - fA * 3, 0, 1) : c.o * clamp(1 - fA * 1.6, 0, 1)) * 100) / 100;
     if (op !== c.op) { c.e.style.opacity = op; c.op = op; }
+    if (c.d.status === 'working') c.flow.style.transform = flow;
     const q = Math.abs(c.rx) + Math.abs(c.ry) > 1e-4 ? ` perspective(900px) rotateX(${c.rx.toFixed(4)}rad) rotateY(${c.ry.toFixed(4)}rad)` : '';
     c.e.style.transform = `translate(${(c.x - c.tw / 2).toFixed(2)}px,${(y - c.th_ / 2).toFixed(2)}px)${q} scale(${c.z.toFixed(4)})`;
     (isF || me || c.hov > .3 ? over : out).push(pane(c.x, y, c.w, c.h, c.rx, c.ry, isF ? 20 + 8 * clamp(fA, 0, 1) : 20, c.z, isF ? 1 : c.o, c.hov, c.out ? 2 : isDone(c.d) ? 0 : MODE[c.d.status], isF ? -1 - c.seed : c.seed + .01, c.light, c.pick));
@@ -308,17 +324,31 @@ function frame(now) {
   const heads = panes.map(p => { const r = p.r, on = ptr.want && ptr.x > r.x && ptr.x < r.right && ptr.y > r.y && ptr.y < r.bottom; p.hov = lerp(p.hov, on ? 1 : 0, Math.min(1, dt * 12)); return pane(r.x + r.width / 2, r.y + r.height / 2, r.width, r.height, 0, 0, 18, 1 + p.hov * .008, 1, p.hov * .4, 0, -1, LIGHT.idle, p.e.id === 'find' && document.activeElement === $('#q') ? .7 : 0); });
   if (glass) {
     glass.energy = lerp(glass.energy, .12 + Math.min(busy, 5) * .16, Math.min(1, dt * .8)); glass.dim = clamp(fA, 0, 1) * .55; glass.push = clamp(fA, 0, 1.2);
-    over.sort((a, b) => b[11] - a[11]); glass.frame(real, [...out, ...(F ? heads : []), ...over, ...(F ? [] : heads)], { mouse: still ? [0, 0] : [ptr.mx, ptr.my], ptr: [ptr.x, ptr.y], on: ptr.on, still, solid: solid.matches });
+    over.sort((a, b) => b[11] - a[11]); glass.frame(real, [...out, ...(F ? heads : []), ...over, ...(F ? [] : heads)], { mouse: still ? [0, 0] : [ptr.mx, ptr.my], ptr: [ptr.x, ptr.y], on: ptr.on, still, full, solid: solid.matches });
   }
 }
 
 // ── start ────────────────────────────────────────────────────────────────
-let glass = null;
-try { glass = new Glass($('#gl')); const i = clamp(prefs.scene ?? 1, 0, SCENES.length - 1); glass.scene = i; glass.tint = [...SCENES[i].tint]; glass.key = [...SCENES[i].key]; scene(i, 0, 0); }
-catch (e) { console.error(e); document.body.style.background = 'linear-gradient(#22404a,#8a6350)'; document.body.classList.add('flat'); }
-function resized() { W = innerWidth; H = innerHeight; glass?.resize(W, H, Math.min(2, devicePixelRatio || 1)); arrange(); if (focus) detail(); measure(); }
-addEventListener('resize', resized); resized();
+let glass = null, retry = 0;
+const RETRY = [300, 1000, 3000, 8000, 20000];
+/** Makes the glass. macOS can take the graphics away at any time, so this also runs again on a new canvas, with plain tiles until it works. */
+function build(tries = 0) {
+  clearTimeout(retry); const i = clamp(prefs.scene ?? 1, 0, SCENES.length - 1), cv = $('#gl');
+  try {
+    const g = new Glass(cv); if (g.gl.isContextLost()) throw new Error('The graphics context was lost');
+    g.scene = i; g.tint = [...SCENES[i].tint]; g.key = [...SCENES[i].key]; g.resize(W, H, Math.min(2, devicePixelRatio || 1));
+    cv.addEventListener('webglcontextlost', () => { if (glass === g) lose(); }); glass = g;
+  } catch (e) {
+    console.error(e); cv.replaceWith(cv.cloneNode());      // a canvas whose context failed can't be given another
+    if (tries < RETRY.length) retry = setTimeout(() => build(tries + 1), RETRY[tries]);      // after that, coming back to Slate tries again
+  }
+  document.body.classList.toggle('flat', !glass); stir();
+}
+function lose() { glass = null; $('#gl').replaceWith($('#gl').cloneNode()); build(); }
+build(); scene(clamp(prefs.scene ?? 1, 0, SCENES.length - 1), 0, 0);
+function resized() { stir(); W = innerWidth; H = innerHeight; glass?.resize(W, H, Math.min(2, devicePixelRatio || 1)); arrange(); if (focus) detail(); measure(); }
+addEventListener('resize', resized); document.addEventListener('visibilitychange', () => { stir(); next(); }); resized();
 setInterval(() => { for (const c of cards.values()) if (c.on) fill(c); if (focus) put($('#f-status'), status(cards.get(focus).d)); bar(); }, 15000);
-window.slate = { data: update, awake(v) { awake = v; document.body.classList.toggle('rest', !v); }, summon() { splash(W / 2, H + 60, .8); }, search() { shut(); $('#q').focus(); }, size, scene: i => scene(i, W / 2, H / 2), glass: () => glass };
-requestAnimationFrame(frame);
+window.slate = { data: update, pace(p) { const back = p.front && !pace.front || p.seen && !pace.seen; pace = p; if (back) { stir(); if (!glass) build(); } next(); }, summon() { splash(W / 2, H + 60, .8); }, search() { shut(); $('#q').focus(); }, size, scene: i => scene(i, W / 2, H / 2), glass: () => glass };
+next();
 if (mac) send('ready'); else fetch('cards.json').then(r => r.json()).then(update).catch(() => update([]));

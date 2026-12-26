@@ -33,6 +33,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu(); buildWindow(); watch(); registerHotKey()
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] e in self?.mouseDown = e; return e }
+        for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.pace() }
+        }
         refresh()
     }
 
@@ -84,8 +87,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     func windowDidResize(_ n: Notification) { placeLights() }
     func windowDidExitFullScreen(_ n: Notification) { placeLights() }
-    func windowDidBecomeKey(_ n: Notification) { placeLights(); js("slate.awake(true)"); refresh() }
-    func windowDidResignKey(_ n: Notification) { placeLights(); js("slate.awake(false)") }
+    func windowDidBecomeKey(_ n: Notification) { placeLights(); pace(); refresh() }
+    func windowDidResignKey(_ n: Notification) { placeLights(); pace() }
+    func windowDidChangeOcclusionState(_ n: Notification) { pace() }
+
+    /// Tells the page how much drawing is worth doing: less behind other windows or when the Mac is hot or saving power, none when unseen.
+    private func pace() {
+        let info = ProcessInfo.processInfo, saver = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+        js("slate.pace({ front: \(window.isKeyWindow), seen: \(window.occlusionState.contains(.visible)), saver: \(saver) })")
+    }
 
     // MARK: reading Claude's files
 
@@ -123,7 +133,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], let cmd = b["cmd"] as? String else { return }
         switch cmd {
-        case "ready": ready = true; push()
+        case "ready": ready = true; pace(); push()
         case "haptic": NSHapticFeedbackManager.defaultPerformer.perform(b["kind"] as? String == "firm" ? .levelChange : .alignment, performanceTime: .now)
         case "prefs": if let j = b["json"] as? String, (try? JSONSerialization.jsonObject(with: Data(j.utf8))) is [String: Any] { UserDefaults.standard.set(j, forKey: "prefs") }
         case "copy": if let t = b["text"] as? String { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(t, forType: .string) }

@@ -337,12 +337,12 @@ class Glass {
     for (let i = 0; i < 2; i++) this.key[i] += (S.key[i] - this.key[i]) * Math.min(1, dt * 5);
     this.rip.forEach(r => r.t += dt); this.rip = this.rip.filter(r => r.t < 1.9);
     // Hold frame rate by trading scene resolution, never the glass or the text.
-    this.warm += dt; if (this.warm > 2.5 && this.next < 0) {
+    this.warm += dt; if (o.full && this.warm > 2.5 && this.next < 0) {
       this.slow += ((dt > .0215 ? 1 : 0) - this.slow) * .02;
       if (this.slow > .35 && this.scale > .3) { this.scale -= .05; this.slow = .1; } else if (this.slow < .004 && this.scale < .55 && this.warm > 8) { this.scale += .05; this.warm = 2.5; }
     }
     // the scene repaints about 30 times a second, spread over the frames in between so no single one is heavy
-    this.beat = this.beat ? this.beat + (Math.min(dt, .05) - this.beat) * .05 : dt; const parts = this.beat < .0115 ? 4 : this.beat < .022 ? 2 : 1, A0 = this.sets[0], B0 = this.sets[1];
+    if (o.full) this.beat = this.beat ? this.beat + (Math.min(dt, .05) - this.beat) * .05 : dt; const parts = !o.full ? 1 : this.beat < .0115 ? 4 : this.beat < .022 ? 2 : 1, A0 = this.sets[0], B0 = this.sets[1];
     if (this.fresh) { A0.part = 0; this.paint(A0, this.scene, o.mouse); } else if (!o.still || A0.k < 16) this.paint(A0, this.scene, o.mouse, parts);
     if (this.next >= 0) {
       if (this.fresh || !B0.k) { B0.part = 0; this.paint(B0, this.next, o.mouse); } else this.paint(B0, this.next, o.mouse, parts);

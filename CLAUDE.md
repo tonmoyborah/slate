@@ -12,6 +12,7 @@ A Mac app that shows Claude Code threads as a wall of glass tiles. Swift and App
 | `web/glass.js` | WebGL: the three scenes, the frosted copy, and the panes that bend it |
 | `dev/preview.py` | The interface in a browser with invented threads |
 | `tests/status.py` | A fake home folder with one thread per situation |
+| `tests/page.swift` | Runs the page in a real WebKit window: drawing speed, and losing the graphics process |
 | `packaging/package.sh` | Makes the release zip, the Homebrew package and its formula |
 
 `Engine.snapshot()` returns an array of cards. `main.swift` sends it to `slate.data()` in the page whenever it changes. The page posts back `open`, `copy`, `prefs`, `badge`, `haptic`, `drag`, `zoomWindow` and `ready`.
@@ -47,6 +48,10 @@ Things that are easy to get wrong:
 
 Text is DOM, glass is WebGL, and both move from the same springs in one `requestAnimationFrame`. If you change a tile's transform in `app.js`, make the same change in the `PANE_V` shader or the words will drift off the glass. Scenes are drawn in strips across frames and averaged over time, which is what keeps the wall at the display's full frame rate. Check that white text still has a contrast of at least 4.5 over the brightest part of each scene.
 
+Drawing the scene is what heats the Mac, so `rate()` in `app.js` decides how often to draw. Anything that moves tiles must call `stir()`; new text must not. `main.swift` tells the page through `slate.pace()` whether it is in front, visible, or should save power. Don't add endless CSS animations: they keep the display busy whatever `rate()` says.
+
+macOS can kill WebKit's graphics process at any time. `lose()` and `build()` then make a new canvas and a new `Glass`, with the plain `.flat` tiles until that works.
+
 ## Before you finish
 
-Run `./tests/run.sh`, then `./install.sh`, and look at the app. For a release, change `VERSION`, commit, and push a tag such as `v1.0.1`; the workflow builds it, publishes it and updates the Homebrew formula.
+Run `./tests/run.sh` and `./tests/page.sh`, then `./install.sh`, and look at the app. For a release, change `VERSION`, commit, and push a tag such as `v1.0.1`; the workflow builds it, publishes it and updates the Homebrew formula.

@@ -7,7 +7,8 @@ Every Claude Code thread on one wall. Each tile shows your first message and you
 - **Live status.** Tiles that need you come first, then the ones still working, then finished ones you haven't seen.
 - **Everything in one place.** Threads from the Claude desktop app, plus sessions you started in Terminal or VS Code. Repeat runs of a scheduled task share one tile.
 - **Clear tiles as you go.** Mark a tile done and it leaves the wall until that thread moves again.
-- **Private.** Slate reads files already on your Mac. It never changes them and makes no network requests.
+- **Private.** Slate reads files already on your Mac. It never changes them and makes no network requests. [Check for yourself](#security).
+- **Easy on your Mac.** It draws at full speed only while something moves, slows down when idle, and stops when you can't see it.
 
 Slate is unofficial and is not made or endorsed by Anthropic.
 
@@ -87,6 +88,7 @@ Control-Option-Space also switches keyboard language on some Macs. If yours does
 ```bash
 ./dev/preview.py    # the interface in a browser, with invented threads
 ./tests/run.sh      # checks statuses and message picking
+./tests/page.sh     # checks drawing speed and recovery, in a window for half a minute
 ./build.sh          # builds build/Slate.app
 ```
 
@@ -94,7 +96,24 @@ Control-Option-Space also switches keyboard language on some Macs. If yours does
 
 ## Security
 
-Slate can read your Claude Code conversations, so please treat a hole in it seriously. Report one privately under [Security](https://github.com/tonmoyborah/slate/security/advisories/new), not in a public issue. Never paste real threads into an issue.
+Slate can read your Claude Code conversations, so it's fair to ask what it does with them.
+
+- It makes no network requests, has no accounts or analytics, and uses no third-party code.
+- It never writes to Claude's files and never runs commands. It can copy a resume command for you to paste yourself.
+- The installer never asks for your password.
+
+Claude Opus 5.6 reviewed the full code for security holes, leaked secrets and hidden behaviour before 1.0.0 was released, and reviewed the changes again for 1.0.1. That is an AI review, not an independent audit, and no review catches everything. Please test it yourself:
+
+```bash
+git clone https://github.com/tonmoyborah/slate && cd slate
+grep -nE 'URLSession|NWConnection|Process\(|NSTask|system\(' native/*.swift   # networking or running commands: prints nothing
+./install.sh                                                                  # build it from the code you just read
+lsof -a -i -p $(pgrep -x Slate)                                               # open network connections: prints nothing
+```
+
+You can also ask your own AI agent to review it, or watch it with a firewall such as Little Snitch or LuLu.
+
+Found a hole? Report it privately under [Security](https://github.com/tonmoyborah/slate/security/advisories/new), not in a public issue. Never paste real threads into an issue.
 
 ## Licence
 
