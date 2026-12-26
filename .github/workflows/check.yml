@@ -1,0 +1,15 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: node --check web/app.js && node --check web/glass.js
+      - run: ./tests/run.sh
+      - run: ./build.sh --universal

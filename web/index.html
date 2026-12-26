@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'">
+<title>Slate</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <nav id="filters" class="pane" aria-label="Filter threads"><span id="thumb" aria-hidden="true"></span></nav>
+  <label id="find" class="pane">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>
+    <input id="q" type="text" placeholder="Find a thread" autocomplete="off" spellcheck="false" aria-label="Find a thread">
+  </label>
+  <div id="tools" class="pane">
+    <span id="lenses" role="group" aria-label="Background"></span>
+    <button id="snd" type="button" aria-pressed="false" aria-label="Sound" title="Sound">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2v3.6h2.3L8 12.6V3.4L4.8 6.2z"/><path class="w" d="M10.4 5.8a3.1 3.1 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="wall" aria-label="Threads"></main>
+<p id="empty" hidden></p>
+
+<section id="focus" role="dialog" aria-modal="true" aria-labelledby="f-title" hidden>
+  <div class="f-in">
+    <header>
+      <span id="f-n"></span>
+      <h1 id="f-title"></h1>
+      <span id="f-status" class="st"></span>
+    </header>
+    <p id="f-meta"></p>
+    <div id="f-body"></div>
+    <footer>
+      <button id="f-open" class="go" type="button"><span>Open in Claude</span> <kbd>↩</kbd></button>
+      <button id="f-hide" type="button">Done</button>
+      <span class="sp"></span>
+      <button id="f-prev" type="button" aria-label="Previous thread">←</button>
+      <button id="f-next" type="button" aria-label="Next thread">→</button>
+    </footer>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="glass.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

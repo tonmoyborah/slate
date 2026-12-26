@@ -1,0 +1,31 @@
+# Push a tag such as v1.0.0 to publish that version and update the Homebrew formula.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the tag matches VERSION
+        run: test "$TAG" = "v$(cat VERSION)"
+      - run: ./tests/run.sh
+      - run: ./packaging/package.sh "$REPO"
+      - name: Publish the app and the Homebrew package
+        run: gh release create "$TAG" build/release/Slate.zip build/release/*.bottle.tar.gz --title "Slate ${TAG#v}" --generate-notes
+      - name: Update the Homebrew formula
+        run: |
+          git fetch origin "$BRANCH" && git checkout -f -B "$BRANCH" "origin/$BRANCH"
+          mkdir -p Formula && cp build/release/slate.rb Formula/slate.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/slate.rb
+          git diff --cached --quiet || { git commit -m "Homebrew formula for $TAG"; git push origin "$BRANCH"; }
