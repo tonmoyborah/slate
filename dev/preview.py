@@ -35,6 +35,7 @@ def cards():
         c = dict(id=f"demo-{i}", title=title, status=status, since=at(last), note="", count=1, active=at(last), created=at(first), model="", folder="",
                  detail="", recap="", link="" if term else f"codex://threads/{i}" if more.get("app") else f"claude://claude.ai/epitaxy/local_demo-{i}", first=dict(text=a, at=at(first)), last=dict(text=b, at=at(last)) if b else (None if auto else dict(text=a, at=at(first))))
         c.update(more)
+        if c["folder"]: c["project"] = "/demo/" + c["folder"]
         if auto: c.update(auto=True, runs=[dict(id=f"run-{n}", status="idle", at=at(last + n * D), text=c["detail"], link=c["link"]) for n in range(runs)])
         if term: c["resume"] = f"claude --resume demo-{i}"
         if not c["last"]: del c["last"]

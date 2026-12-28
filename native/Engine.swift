@@ -416,9 +416,10 @@ final class Engine {
             status = "needs"; note = ask.isEmpty ? (sum?["status_detail"] as? String ?? "Waiting for your reply") : ask
         } else if edge > focus && edge - lastHuman > 180_000 { status = "done" }      // it ended while you were elsewhere
 
+        let cwd = r["cwd"] as? String ?? r["originCwd"] as? String ?? ""
         var c: JSON = ["id": id, "title": r["title"] as? String ?? "Untitled", "status": status, "since": since, "note": note,
                        "count": count, "active": active, "created": num(r["createdAt"]), "model": r["model"] as? String ?? "",
-                       "folder": folder(r["cwd"] as? String ?? r["originCwd"] as? String ?? ""),
+                       "project": cwd, "folder": folder(cwd),
                        "detail": sum?["status_detail"] as? String ?? "", "recap": wrap?["description"] as? String ?? "",
                        "link": "claude://claude.ai/epitaxy/\(id)"]
         c["first"] = put(first ?? brief); c["last"] = put(last)
@@ -435,7 +436,7 @@ final class Engine {
         let status = mode == "idle" ? "idle" : (mode.contains("wait") ? "needs" : "working"), active = max(t.last?.at ?? 0, t.lastAssistant)
         let name = [l?["name"] as? String ?? "", t.title].first { !$0.isEmpty } ?? String(first.text.split(separator: "\n").first ?? "").prefix(60).description
         var c: JSON = ["id": id, "title": name, "status": status, "since": max(num(l?["statusUpdatedAt"]), active), "note": status == "needs" ? "Waiting in Terminal" : "",
-                       "count": t.count, "active": active, "created": first.at, "model": "", "folder": folder(cwd), "detail": "", "recap": "", "link": "", "terminal": true]
+                       "count": t.count, "active": active, "created": first.at, "model": "", "project": cwd, "folder": folder(cwd), "detail": "", "recap": "", "link": "", "terminal": true]
         c["first"] = put(first); c["last"] = put(t.last)
         if l == nil, id.range(of: "^[0-9A-Za-z-]+$", options: .regularExpression) != nil {
             c["resume"] = resume("claude --resume " + id, in: cwd)

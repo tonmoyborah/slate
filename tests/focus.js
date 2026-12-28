@@ -1,9 +1,9 @@
 // Run with node tests/focus.js. Exercise the page's ranking with a fixed clock.
 const assert = require('node:assert/strict');
-const source = require('node:fs').readFileSync(__dirname + '/../web/app.js', 'utf8');
+const source = require('node:fs').readFileSync(__dirname + '/../web/attention.js', 'utf8');
 const prefs = {}, DAY = 86400000, now = new Date(2026, 0, 9, 12).getTime(); // Friday
-const { leads, current } = Function('prefs', 'DAY', 'RANK', source.slice(source.indexOf('const activity ='), source.indexOf('const FILTERS')) + source.slice(source.indexOf('function deferred('),
-  source.indexOf('// ── feedback')) + 'return { leads, current };')(prefs, DAY, { needs: 0, failed: 1 });
+const { leads, current, briefing, outcome } = Function('prefs', 'DAY', 'RANK',
+  source + 'return { leads, current, briefing, outcome };')(prefs, DAY, { needs: 0, failed: 1, working: 2, done: 3, idle: 4 });
 const thread = (id, status, age = 0) => ({ id, status, active: now - age, since: now - age });
 const pick = (...pool) => [...leads(pool, now)].map(d => d.id);
 const ask = thread('ask', 'needs', DAY / 2), stop = thread('stop', 'failed');
@@ -38,3 +38,20 @@ for (const month of [2, 9]) {
     assert.equal(current(request, at(6)), false);
   }
 }
+
+const favorite = { ...thread('favorite', 'needs', 30 * 60000), folder: 'site', project: '/a/site' };
+const recent = { ...thread('recent', 'needs'), folder: 'site', project: '/b/site' };
+prefs.visits = [['favorite', now]];
+assert.deepEqual(pick(recent, favorite), ['favorite', 'recent']);
+const related = { ...thread('related', 'needs', 60000), folder: favorite.folder, project: favorite.project };
+assert.deepEqual([...leads([recent, related], now, [recent, related, favorite])], [related, recent]);
+prefs.visits = [['favorite', now - 29 * DAY]];
+assert.deepEqual(pick(recent, favorite), ['recent', 'favorite']);
+assert.deepEqual(briefing([thread('early', 'done', 18 * 36e5 + 1), review, favorite], now), [favorite, review]);
+const watch = { run: 'run' };
+assert.equal(outcome(watch, thread('run', 'working')), undefined);
+assert.equal(outcome(watch, thread('run', 'idle')), 'Stopped running');
+assert.equal(outcome(watch, thread('run', 'failed')), 'Failed');
+assert.equal(outcome(watch, thread('run', 'done')), 'Finished');
+assert.equal(outcome(watch, { ...review, open: 'replacement' }), 'Unavailable');
+assert.equal(outcome(watch, undefined), 'Unavailable');

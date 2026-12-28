@@ -17,6 +17,7 @@
     <input id="q" type="text" placeholder="Find a thread" autocomplete="off" spellcheck="false" aria-label="Find a thread">
   </label>
   <div id="tools" class="pane">
+    <button id="hub" title="Briefing, projects and reminders">Briefing</button>
     <span id="lenses" role="group" aria-label="Background"></span>
     <button id="snd" type="button" aria-pressed="false" aria-label="Sound" title="Sound">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2v3.6h2.3L8 12.6V3.4L4.8 6.2z"/><path class="w" d="M10.4 5.8a3.1 3.1 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8"/></svg>
@@ -39,6 +40,7 @@
     <div id="f-body"></div>
     <footer>
       <button id="f-open" class="go" type="button"><span>Open in Claude</span> <kbd>↩</kbd></button>
+      <button id="actions">Actions</button>
       <button id="f-later" type="button" title="Keep this thread on the wall and out of Focus for one hour">Skip Focus 1h</button>
       <button id="f-hide" type="button">Done</button>
       <span class="sp"></span>
@@ -50,6 +52,13 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="glass.js"></script>
+<dialog id="desk" aria-labelledby="desk-title">
+  <header><h2 id="desk-title"></h2><button id="close-desk">Close</button></header>
+  <nav aria-label="Workspace"></nav>
+  <div id="desk-body"></div>
+</dialog>
+<script src="attention.js"></script>
+<script src="desk.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

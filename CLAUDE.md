@@ -9,6 +9,8 @@ A Mac app that shows Claude Code and OpenAI Codex threads as a wall of glass til
 | `native/Engine.swift` | Reads Claude's files and turns them into cards |
 | `native/Codex.swift` | Does the same for Codex's files |
 | `native/main.swift` | Window, menus, global shortcut, file watching, messages to and from the page |
+| `web/attention.js` | Priority, time windows, briefing and watch outcomes |
+| `web/desk.js` | Briefing, projects, reminders, preferences and draft handoff |
 | `web/app.js` | Layout, springs, input, the opened view, Done |
 | `web/glass.js` | WebGL: the three scenes, the frosted copy, and the panes that bend it |
 | `dev/preview.py` | The interface in a browser with invented threads |
@@ -59,7 +61,7 @@ Things that are easy to get wrong:
 
 ## Focus
 
-`leads()` in `app.js` returns up to three threads in display order for Now. Requests and failures through the end of the next local weekday take precedence over reviews. The rest of Now uses `current()`, with a three-weekday window for ordinary threads. Other filters and searches are never split. In the code, `focus` is the opened thread and `lead` is this section. Run `node tests/focus.js` to check the time boundaries.
+`leads()` in `attention.js` returns up to three threads in display order for Now. Requests and failures through the end of the next local weekday take precedence over reviews. The rest of Now uses `current()`, with a three-weekday window for ordinary threads. Other filters and searches are never split. In the code, `focus` is the opened thread and `lead` is this section. Run `node tests/focus.js` to check the time boundaries.
 
 ## The glass
 

@@ -14,6 +14,14 @@ Every Claude Code and OpenAI Codex thread on one wall. Each tile shows your firs
 
 Slate is unofficial and is not made or endorsed by Anthropic or OpenAI.
 
+## Plan your day
+
+Select **Briefing** for decisions, stopped runs, progress and completion summaries since 6 PM yesterday in your local time. **Projects** groups open threads by their full working folder. Expand a group to open any thread, including older ones.
+
+- **Preferences** lets you disable or reset personalization. Opening a thread boosts it and related work within the same priority level by up to six hours. Influence halves each week. Slate uses up to 100 recent visits from the past four weeks, stored locally as thread IDs and times.
+- **Actions** lets you draft a reply or redirect, copy it and open the agent. Paste and send there. Review permissions in the agent too. For a stopped terminal session, copy the resume command first. Drafts stay in memory.
+- **Watch** brings a thread back to your attention when it or a selected running dependency finishes, stops or needs input. The toolbar switches to **Reminders** until you dismiss the updates. Watches survive a restart and use the latest observed status. Slate cannot verify whether the underlying work succeeded.
+
 ## Install
 
 You need macOS 14 or later, on Apple silicon or Intel, and Claude Code, Codex or both.

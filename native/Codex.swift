@@ -195,7 +195,7 @@ final class Codex {
         let given = [t["name"], t["title"]].compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty } ?? first.text
         let cwd = t["cwd"] as? String ?? "", cli = t["source"] as? String == "cli"
         var c: JSON = ["id": "codex:" + id, "app": "codex", "title": String((given.components(separatedBy: "\n")[0]).prefix(80)), "status": status, "since": since, "note": note,
-                       "count": talk.count, "active": moved, "created": created, "model": t["model"] as? String ?? "", "folder": folder(cwd),
+                       "count": talk.count, "active": moved, "created": created, "model": t["model"] as? String ?? "", "project": cwd, "folder": folder(cwd),
                        "detail": "", "recap": Words.clip(talk.answer), "link": cli ? "" : "codex://threads/" + id, "first": put(first)!, "last": put(last)!]
         if cli { c["terminal"] = true; if !running { c["resume"] = resume("codex resume " + id, in: cwd) } }
         return c
