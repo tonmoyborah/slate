@@ -5,13 +5,22 @@ Every Claude Code and OpenAI Codex thread on one wall. Each tile shows your firs
 ![Slate showing sixteen threads as glass tiles over a black hole](docs/wall.jpg)
 
 - **Live status.** Tiles that need you come first, then the ones still working, then finished ones you haven't seen.
-- **Six to focus on.** The threads that most need your attention sit in larger tiles at the top, and everything else goes below a divider. Slate goes by how recently each one wanted you, and gives more weight to threads that are waiting on you or have finished. Scheduled tasks only appear there when they get stuck.
+- **Focus on up to three threads.** Threads stay eligible through the end of the next weekday, so Friday requests get all of Monday. Requests come first, then stopped runs. Once those are clear, Focus shows recent finishes for review. Successful scheduled runs stay out. Open a thread and choose **Skip Focus 1h** to leave it on the wall while you handle something else. New activity can bring it back sooner.
+- **Older work moves aside.** After three full weekdays without activity, threads leave Now and stop counting toward the Dock badge. Find them in Earlier, Scheduled or search. Needs you still lists outstanding requests of any age. Running agents stay in Now, and finished scheduled runs leave Now after one day.
 - **Everything in one place.** Threads from the Claude and Codex desktop apps, plus sessions you started in Terminal or an editor. A small spark marks Claude's threads and a small `>_` marks Codex's. Repeat runs of a scheduled task share one tile.
 - **Clear tiles as you go.** Mark a tile done and it leaves the wall until that thread moves again.
 - **Private.** Slate reads files already on your Mac. It never changes them and makes no network requests. [Check for yourself](#security).
 - **Easy on your Mac.** It draws at full speed only while something moves, slows down when idle, and stops when you can't see it.
 
 Slate is unofficial and is not made or endorsed by Anthropic or OpenAI.
+
+## Plan your day
+
+Select **Briefing** for decisions, stopped runs, progress and completion summaries since 6 PM yesterday in your local time. **Projects** groups open threads by their full working folder. Expand a group to open any thread, including older ones.
+
+- **Preferences** lets you disable or reset personalization. Opening a thread boosts it and related work within the same priority level by up to six hours. Influence halves each week. Slate uses up to 100 recent visits from the past four weeks, stored locally as thread IDs and times.
+- **Actions** lets you draft a reply or redirect, copy it and open the agent. Paste and send there. Review permissions in the agent too. For a stopped terminal session, copy the resume command first. Drafts stay in memory.
+- **Watch** brings a thread back to your attention when it or a selected running dependency finishes, stops or needs input. The toolbar switches to **Reminders** until you dismiss the updates. Watches survive a restart and use the latest observed status. Slate cannot verify whether the underlying work succeeded.
 
 ## Install
 

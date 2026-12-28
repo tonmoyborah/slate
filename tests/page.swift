@@ -5,6 +5,7 @@ import WebKit
 
 let count = "window.__n = 0; { const p = WebGL2RenderingContext.prototype, d = p.drawArraysInstanced; p.drawArraysInstanced = function (...a) { window.__n++; return d.apply(this, a); }; }"
 let conf = WKWebViewConfiguration()
+conf.websiteDataStore = .nonPersistent()
 conf.userContentController.addUserScript(WKUserScript(source: count, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 640), configuration: conf)
 let window = NSWindow(contentRect: web.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -56,6 +57,9 @@ let move = "dispatchEvent(new PointerEvent('pointermove', { clientX: 500, client
     let live = await js("const g = slate.glass(); return !!g && !g.gl.isContextLost() && g.cv.isConnected && !document.body.classList.contains('flat')") as? Bool ?? false
     check("the glass comes back", live, live ? "drawing" : "lost for good")
     if live { await expect("and moves again", 45...1000, over: 1) }
+    let workspace = (try? String(contentsOfFile: "tests/workspace.js", encoding: .utf8)) ?? ""
+    let passed = await js(workspace) as? Bool ?? false
+    check("workspace actions", passed, "projects, drafts, reminders")
 }
 NSApplication.shared.setActivationPolicy(.accessory)
 window.orderBack(nil)
