@@ -5,8 +5,8 @@ Every Claude Code and OpenAI Codex thread on one wall. Each tile shows your firs
 ![Slate showing sixteen threads as glass tiles over a black hole](docs/wall.jpg)
 
 - **Live status.** Tiles that need you come first, then the ones still working, then finished ones you haven't seen.
-- **Focus on up to three threads.** Requests from the last 24 hours come first, then stopped runs. Once those are clear, Focus shows recent finishes for review. Successful scheduled runs stay out. Open a thread and choose **Skip Focus 1h** to leave it on the wall while you handle something else. New activity can bring it back sooner.
-- **Older work moves aside.** After three quiet days, threads leave Now and stop counting toward the Dock badge. Find them in Earlier, Scheduled or search. Needs you still lists outstanding requests of any age. Running agents stay in Now, and finished scheduled runs leave Now after one day.
+- **Focus on up to three threads.** Threads stay eligible through the end of the next weekday, so Friday requests get all of Monday. Requests come first, then stopped runs. Once those are clear, Focus shows recent finishes for review. Successful scheduled runs stay out. Open a thread and choose **Skip Focus 1h** to leave it on the wall while you handle something else. New activity can bring it back sooner.
+- **Older work moves aside.** After three full weekdays without activity, threads leave Now and stop counting toward the Dock badge. Find them in Earlier, Scheduled or search. Needs you still lists outstanding requests of any age. Running agents stay in Now, and finished scheduled runs leave Now after one day.
 - **Everything in one place.** Threads from the Claude and Codex desktop apps, plus sessions you started in Terminal or an editor. A small spark marks Claude's threads and a small `>_` marks Codex's. Repeat runs of a scheduled task share one tile.
 - **Clear tiles as you go.** Mark a tile done and it leaves the wall until that thread moves again.
 - **Private.** Slate reads files already on your Mac. It never changes them and makes no network requests. [Check for yourself](#security).

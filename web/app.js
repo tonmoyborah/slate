@@ -41,8 +41,19 @@ const isDone = d => { const m = (prefs.done || {})[d.id]; return !!m && d.active
 
 // A new request can arrive on a much older conversation.
 const activity = d => RANK[d.status] < 2 ? Math.max(d.active, d.since) : d.active;
+// Keep the whole last weekday, even across local daylight-saving changes.
+function expires(at, weekdays) {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  while (weekdays > 0) {
+    date.setDate(date.getDate() + 1);
+    if (date.getDay() !== 0 && date.getDay() !== 6) weekdays--;
+  }
+  return date.setDate(date.getDate() + 1);
+}
 const current = (d, now) => d.status === 'working' ||
-  now - activity(d) < (d.task && d.status === 'done' ? DAY : 3 * DAY) && (!d.task || d.status !== 'idle');
+  (d.task && d.status === 'done' ? now - d.active < DAY :
+    (!d.task || d.status !== 'idle') && now < expires(activity(d), 3));
 
 const FILTERS = [
   ['now', 'Now', d => current(d, Date.now())],
@@ -52,7 +63,7 @@ const FILTERS = [
   ['scheduled', 'Scheduled', d => !!d.task],
   ['earlier', 'Earlier', d => !d.task && !current(d, Date.now())],
   ['cleared', 'Done', null]];
-const EMPTY = { now: 'Nothing active in the last three days. Check Earlier or Scheduled.', needs: 'Nothing is waiting on you.', working: 'No agents are running right now.', done: 'You have seen everything that finished.',
+const EMPTY = { now: 'No recent activity. Check Earlier or Scheduled.', needs: 'Nothing is waiting on you.', working: 'No agents are running right now.', done: 'You have seen everything that finished.',
   scheduled: 'No scheduled tasks have run.', earlier: 'No older conversations.', cleared: 'Tiles you mark done wait here.' };
 const inFilter = (d, k) => k === 'cleared' ? isDone(d) : !isDone(d) && FILTERS.find(f => f[0] === k)[2](d);
 
@@ -63,7 +74,7 @@ function deferred(d, now = Date.now()) {
   return m && m.until > now && m.status === d.status && m.active === d.active && m.since === d.since;
 }
 function priority(d, now) {
-  if (now - activity(d) < DAY) {
+  if (now < expires(activity(d), 1)) {
     if (d.status === 'needs') return 0;
     if (d.status === 'failed') return 1;
     if (d.status === 'done' && !d.task) return 2;
