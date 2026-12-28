@@ -44,8 +44,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         let dev = ProcessInfo.processInfo.environment["SLATE_WEB"].map { URL(fileURLWithPath: $0) }
         conf.setURLSchemeHandler(Files(dev ?? Bundle.main.resourceURL!.appendingPathComponent("web")), forURLScheme: "slate")
         conf.userContentController.add(self, name: "slate")
-        let prefs = UserDefaults.standard.string(forKey: "prefs") ?? "{}"
-        conf.userContentController.addUserScript(WKUserScript(source: "window.__prefs = \(prefs);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let prefs = UserDefaults.standard.string(forKey: "prefs") ?? "{}", region = Locale.current.region?.identifier ?? ""
+        conf.userContentController.addUserScript(WKUserScript(source: "window.__prefs = \(prefs); window.__region = '\(region)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if #available(macOS 12.3, *) { conf.preferences.isElementFullscreenEnabled = false }
         fullFrameRate(conf.preferences)
 

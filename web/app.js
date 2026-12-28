@@ -15,7 +15,9 @@ const maker = d => d.app === 'codex' ? 'Codex' : 'Claude';
 // Which app a thread belongs to: a spark for Claude, a prompt for Codex. Plain shapes, not either company's logo.
 const MARK = { Claude: 'M8 2.2v11.6M2.2 8h11.6M3.9 3.9l8.2 8.2M12.1 3.9l-8.2 8.2', Codex: 'M3 4.2 7 8l-4 3.8M8.6 12h4.6' };
 function mark(e, d) { const m = maker(d); if (e.title === m) return; e.title = m; e.dataset.app = m; e.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${MARK[m]}"/></svg>`; }
-const date = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// The interface is in English, but the order of day and month follows the Mac's region.
+const LOCALE = 'en-' + (window.__region || new Intl.Locale(navigator.language).maximize().region || 'GB');
+const date = t => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 function span(ms) { const m = Math.floor(ms / 6e4); return m < 1 ? '' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; }
 function ago(t) { const d = Date.now() - t; if (d < 6e4) return 'just now'; return d < 7 * DAY ? span(d) + ' ago' : date(t); }
 function status(d) {
