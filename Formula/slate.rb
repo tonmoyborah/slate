@@ -1,15 +1,15 @@
 class Slate < Formula
   desc "Wall of every Claude Code thread, by your first and last message"
   homepage "https://github.com/tonmoyborah/slate"
-  url "https://github.com/tonmoyborah/slate/releases/download/v1.2.0/Slate.zip"
-  version "1.2.0"
-  sha256 "4116083f270ce3a6391623b728e37ace7ccad2889bb06d240b9736adb267b3cf"
+  url "https://github.com/tonmoyborah/slate/releases/download/v1.3.0/Slate.zip"
+  version "1.3.0"
+  sha256 "27142acebaa682c53bccf73b2a4c18b7aef58b12a52714891a57171e3842b034"
   license "MIT"
 
   # A ready-made package, so nothing is compiled and Apple's developer tools are not needed.
   bottle do
-    root_url "https://github.com/tonmoyborah/slate/releases/download/v1.2.0"
-    sha256 cellar: :any_skip_relocation, all: "5de1bde13b892824341cf6111590bf57e5dcd0d7b83b3f9b84e2b240d2ed3157"
+    root_url "https://github.com/tonmoyborah/slate/releases/download/v1.3.0"
+    sha256 cellar: :any_skip_relocation, all: "adfdd2a25bf76207e39cc8ed1199bb99014fd6311c633beafd51782dc7c065f4"
   end
 
   depends_on macos: :sonoma
