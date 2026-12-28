@@ -5,6 +5,7 @@ Every Claude Code and OpenAI Codex thread on one wall. Each tile shows your firs
 ![Slate showing sixteen threads as glass tiles over a black hole](docs/wall.jpg)
 
 - **Live status.** Tiles that need you come first, then the ones still working, then finished ones you haven't seen.
+- **Six to focus on.** The threads that most need your attention sit in larger tiles at the top, and everything else goes below a divider. Slate goes by how recently each one wanted you, and gives more weight to threads that are waiting on you or have finished. Scheduled tasks only appear there when they get stuck.
 - **Everything in one place.** Threads from the Claude and Codex desktop apps, plus sessions you started in Terminal or an editor. A small spark marks Claude's threads and a small `>_` marks Codex's. Repeat runs of a scheduled task share one tile.
 - **Clear tiles as you go.** Mark a tile done and it leaves the wall until that thread moves again.
 - **Private.** Slate reads files already on your Mac. It never changes them and makes no network requests. [Check for yourself](#security).

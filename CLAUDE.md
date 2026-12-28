@@ -57,6 +57,10 @@ Things that are easy to get wrong:
 - Text from threads goes in with `textContent`, never as HTML.
 - Never put real threads in screenshots, tests or issues. Use `dev/preview.py`.
 
+## Focus
+
+`leads()` in `app.js` picks the six threads at the top of Now, by the time since each last wanted the person, divided by the weights in `SLOW`. It only picks; the order inside each part is still status, then time. Other filters, searches and walls of six or fewer aren't split. In the code, `focus` is the opened thread and `lead` is this section.
+
 ## The glass
 
 Text is DOM, glass is WebGL, and both move from the same springs in one `requestAnimationFrame`. If you change a tile's transform in `app.js`, make the same change in the `PANE_V` shader or the words will drift off the glass. Scenes are drawn in strips across frames and averaged over time, which is what keeps the wall at the display's full frame rate. Check that white text still has a contrast of at least 4.5 over the brightest part of each scene.
