@@ -31,8 +31,8 @@ const glance = t => (t.split('\n').filter(l => /[\p{L}\p{N}]/u.test(l)).join(' '
 
 // ── state ────────────────────────────────────────────────────────────────
 const cards = new Map(); let all = [], shown = [], filter = 'now', query = '', sel = null, hot = null, focus = null, booted = false, loaded = false;
-let W = innerWidth, H = innerHeight, zoom = prefs.zoom ?? 1, scroll = 0, scrollTo = 0, maxScroll = 0, wall = { cols: 1 };
-const SIZE = [[232, 178], [292, 206], [352, 232], [440, 262]], GAP = 14, TOP = 78, SIDE = 24;
+let W = innerWidth, H = innerHeight, zoom = prefs.zoom ?? 1, scroll = 0, scrollTo = 0, maxScroll = 0, wall = { head: 0 };
+const SIZE = [[232, 178], [292, 206], [352, 232], [440, 262]], GAP = 14, TOP = 78, SIDE = 24, HEAD = 34;
 const ptr = { x: W / 2, y: H / 2, on: 0, want: 0, mx: 0, my: 0 };
 // Done clears a tile from Slate only. It holds until the thread moves again: a new message, a new turn or a new request.
 const isDone = d => { const m = (prefs.done || {})[d.id]; return !!m && d.active <= m[0] + 1000 && (d.status === 'done' || d.status === 'idle' || d.since <= m[1] + 1000); };
@@ -48,6 +48,14 @@ const FILTERS = [
 const EMPTY = { now: 'No threads from the last 14 days.', needs: 'Nothing is waiting on you.', working: 'No agents are running right now.', done: 'You have seen everything that finished.',
   scheduled: 'No scheduled tasks have run.', earlier: 'No threads older than 14 days.', cleared: 'Tiles you mark done wait here.' };
 const inFilter = (d, k) => k === 'cleared' ? isDone(d) : !isDone(d) && FILTERS.find(f => f[0] === k)[2](d);
+
+// ── focus: the few threads to look at first ──────────────────────────────
+// Ranked by how long ago each last wanted you. The clock runs slower for one that is waiting on you or has finished, so a question from
+// this morning beats a chat you left an hour ago. Threads that are only running or quiet count from the last time you wrote in them.
+const LEAD = 6, SLOW = { needs: 8, failed: 8, done: 4, working: 1, idle: 1 };
+const wanted = d => (Date.now() - (RANK[d.status] < 2 ? Math.max(d.active, d.since) : d.status === 'done' ? d.active : d.last?.at || 0)) / SLOW[d.status];
+/** Scheduled tasks run without you, so they only count when stuck. A short list needs no focus. */
+const leads = pool => new Set(pool.length > LEAD ? pool.filter(d => !d.task || RANK[d.status] < 2).sort((a, b) => wanted(a) - wanted(b)).slice(0, LEAD) : []);
 
 // ── feedback: haptics and optional sound ─────────────────────────────────
 let ac = null;
@@ -96,17 +104,32 @@ function fit(list) {
   list.forEach((c, i) => { const [b, h] = r[i]; c.line.style.height = Math.max(0, b - 11) + 'px'; c.e.style.setProperty('--lines', Math.max(1, Math.floor((h - b - 15) / 19))); });
 }
 
+// The two headings that split the wall. They scroll with the tiles and move on the same spring.
+const signs = ['Focus', 'Everything else'].map((name, i) => { const e = el('div', i ? 'sign rule' : 'sign'), t = el('h2', '', name), n = el('b'), needs = el('em'); t.append(n, needs); e.append(t); e.hidden = true; $('#wall').append(e); return { e, n, needs, y: 0, vy: 0, ty: 0, o: 0 }; });
+function sign(s, y) { if (y == null) { s.e.hidden = true; return; } if (s.e.hidden) { s.e.hidden = false; s.y = y; s.vy = 0; s.o = 0; } s.ty = y; }
+
 function arrange(refit = false) {
   const q = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hay = d => `${d.title} ${maker(d)} ${d.folder} ${d.first?.text || ''} ${d.last?.text || ''} ${d.note} ${d.detail}`.toLowerCase();
   const pool = q.length ? all.filter(d => { const h = hay(d); return q.every(w => h.includes(w)); }) : all.filter(d => inFilter(d, filter));
-  pool.sort((a, b) => RANK[a.status] - RANK[b.status] || b.active - a.active); shown = pool.map(d => d.id);
+  const lead = filter === 'now' && !q.length ? leads(pool) : new Set();
+  pool.sort((a, b) => lead.has(b) - lead.has(a) || RANK[a.status] - RANK[b.status] || b.active - a.active); shown = pool.map(d => d.id);
 
-  const [mw, h] = SIZE[zoom], room = W - SIDE * 2; wall.cols = Math.max(1, Math.floor((room + GAP) / (mw + GAP)));
-  const w = Math.min((room - GAP * (wall.cols - 1)) / wall.cols, mw * 1.6), left = (W - (w * wall.cols + GAP * (wall.cols - 1))) / 2, on = new Set(shown), late = []; let moved = false;
+  const spots = [], room = W - SIDE * 2; let end = TOP;
+  /** Lays out the next `n` tiles in rows, from `end` down. */
+  const grid = (n, [mw, h]) => {
+    const cols = Math.max(1, Math.floor((room + GAP) / (mw + GAP))), w = Math.min((room - GAP * (cols - 1)) / cols, mw * 1.6), left = (W - (w * cols + GAP * (cols - 1))) / 2;
+    for (let i = 0; i < n; i++) spots.push({ x: left + i % cols * (w + GAP) + w / 2, y: end + Math.floor(i / cols) * (h + GAP) + h / 2, w, h });
+    end += Math.ceil(n / cols) * (h + GAP);
+  };
+  wall.head = lead.size ? HEAD : 0;
+  if (lead.size) { sign(signs[0], end); end += HEAD; grid(lead.size, SIZE[Math.min(zoom + 1, SIZE.length - 1)]); end += 12; sign(signs[1], end); end += HEAD; } else signs.forEach(s => sign(s, null));
+  grid(shown.length - lead.size, SIZE[zoom]);
+  if (lead.size) { const rest = pool.slice(lead.size), n = rest.filter(d => RANK[d.status] < 2).length; put(signs[1].n, String(rest.length)); put(signs[1].needs, n ? `${n} ${n > 1 ? 'need' : 'needs'} you` : ''); }
+
+  const on = new Set(shown), late = []; let moved = false;
   shown.forEach((id, i) => {
-    const c = cards.get(id), col = i % wall.cols, row = Math.floor(i / wall.cols);
-    const x = left + col * (w + GAP) + w / 2, y = TOP + row * (h + GAP) + h / 2; moved ||= !c.on || c.tx !== x || c.ty !== y || c.tw !== w || c.th_ !== h; c.tx = x; c.ty = y; put(c.n, String(i + 1));
+    const c = cards.get(id), { x, y, w, h } = spots[i]; moved ||= !c.on || c.tx !== x || c.ty !== y || c.tw !== w || c.th_ !== h; c.tx = x; c.ty = y; put(c.n, String(i + 1));
     if (c.tw !== w || c.th_ !== h || refit) { c.tw = w; c.th_ = h; c.e.style.width = w + 'px'; c.e.style.height = h + 'px'; late.push(c); }
     if (!c.on) { c.on = true; c.out = false; c.e.hidden = false; late.push(c);
       if (c.o < .02) { c.x = c.tx; c.y = c.ty + 46; c.w = w; c.h = h; c.z = .84; c.vz = 0; c.wait = calm.matches ? 0 : Math.hypot(c.tx - ptr.x, (c.ty - scroll - ptr.y)) / 2600 + (c.fresh && !booted ? .12 : 0); }
@@ -116,8 +139,8 @@ function arrange(refit = false) {
   if (moved) stir();
   if (late.length) fit(late);
   // Tab and screen readers follow the same order the eye does.
-  const order = shown.join(); if (order !== wall.order) { wall.order = order; const act = document.activeElement; $('#wall').append(...shown.map(id => cards.get(id).e)); if (act?.classList.contains('card')) act.focus({ preventScroll: true }); }
-  const rows = Math.ceil(shown.length / wall.cols); maxScroll = Math.max(0, TOP + rows * (h + GAP) + 10 - H);
+  const order = lead.size + ':' + shown; if (order !== wall.order) { wall.order = order; const act = document.activeElement; const es = shown.map(id => cards.get(id).e); $('#wall').append(signs[0].e, ...es.slice(0, lead.size), signs[1].e, ...es.slice(lead.size)); if (act?.classList.contains('card')) act.focus({ preventScroll: true }); }
+  maxScroll = Math.max(0, end + 10 - H);
   $('#empty').hidden = !!shown.length; put($('#empty'), !loaded ? 'Reading your threads…' : !all.length ? 'No Claude or Codex threads found on this Mac. If macOS asked to let Slate read files from other apps, allow it and reopen Slate.' : q.length ? `Nothing matches “${query}”.` : EMPTY[filter]); bar();
 }
 
@@ -235,8 +258,13 @@ addEventListener('wheel', e => {
   const out = scrollTo < 0 || scrollTo > maxScroll; scrollTo += e.deltaY * (e.deltaMode ? 18 : 1) * (out ? .3 : 1);
 }, { passive: false });
 function size(k) { const z = clamp(k ? zoom + k : 1, 0, SIZE.length - 1); if (z === zoom) return; zoom = z; keep('zoom', z); arrange(); send('haptic', { kind: 'firm' }); tone(500 + z * 120, .08, .04); if (sel) reveal(sel); }
-function reveal(id) { const i = shown.indexOf(id); if (i < 0) return; const c = cards.get(id), t = c.ty - c.th_ / 2 - TOP, b = c.ty + c.th_ / 2 + 24 - H; scrollTo = clamp(Math.min(Math.max(scrollTo, b), t), 0, maxScroll); }
-function move(dx, dy) { let i = shown.indexOf(sel); i = i < 0 ? 0 : clamp(i + dx + dy * wall.cols, 0, shown.length - 1); if (!shown[i]) return; sel = shown[i]; ptr.want = 0; reveal(sel); feel.over(); }
+function reveal(id) { const i = shown.indexOf(id); if (i < 0) return; const c = cards.get(id), t = c.ty - c.th_ / 2 - TOP - wall.head, b = c.ty + c.th_ / 2 + 24 - H; scrollTo = clamp(Math.min(Math.max(scrollTo, b), t), 0, maxScroll); }
+/** The tile a row above or below, nearest to straight up or down. Rows can differ in width, so this goes by where tiles are. */
+function beside(id, dy) {
+  const c = cards.get(id), far = shown.map(k => cards.get(k)).filter(o => (o.ty - c.ty) * dy > 1); if (!far.length) return shown[dy > 0 ? shown.length - 1 : 0];
+  return far.reduce((a, o) => (Math.abs(o.ty - c.ty) - Math.abs(a.ty - c.ty) || Math.abs(o.tx - c.tx) - Math.abs(a.tx - c.tx)) < 0 ? o : a).id;
+}
+function move(dx, dy) { const i = shown.indexOf(sel), id = i < 0 ? shown[0] : dy ? beside(sel, dy) : shown[clamp(i + dx, 0, shown.length - 1)]; if (!id) return; sel = id; ptr.want = 0; reveal(sel); feel.over(); }
 let digits = '', digitT;
 addEventListener('keydown', e => {
   const q = $('#q'), typing = document.activeElement === q, k = e.key, d = () => cards.get(focus || sel)?.d;
@@ -321,6 +349,10 @@ function frame(now) {
     const q = Math.abs(c.rx) + Math.abs(c.ry) > 1e-4 ? ` perspective(900px) rotateX(${c.rx.toFixed(4)}rad) rotateY(${c.ry.toFixed(4)}rad)` : '';
     c.e.style.transform = `translate(${(c.x - c.tw / 2).toFixed(2)}px,${(y - c.th_ / 2).toFixed(2)}px)${q} scale(${c.z.toFixed(4)})`;
     (isF || me || c.hov > .3 ? over : out).push(pane(c.x, y, c.w, c.h, c.rx, c.ry, isF ? 20 + 8 * clamp(fA, 0, 1) : 20, c.z, isF ? 1 : c.o, c.hov, c.out ? 2 : isDone(c.d) ? 0 : MODE[c.d.status], isF ? -1 - c.seed : c.seed + .01, c.light, c.pick));
+  }
+  for (const s of signs) if (!s.e.hidden) {
+    for (let i = 0; i < 2; i++) spring(s, 'y', 'vy', s.ty, 330, 30, dt / 2); s.o = lerp(s.o, 1, Math.min(1, dt * 13));
+    s.e.style.transform = `translateY(${(s.y - scroll).toFixed(2)}px)`; s.e.style.opacity = (s.o * clamp(1 - fA * 1.6, 0, 1)).toFixed(2);
   }
   // top bar
   for (let i = 0; i < 2; i++) { spring(thumb, 'x', 'vx', thumb.tx, 460, 32, dt / 2); spring(thumb, 'w', 'vw', thumb.tw, 460, 32, dt / 2); }
