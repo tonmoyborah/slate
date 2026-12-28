@@ -8,7 +8,11 @@ let conf = WKWebViewConfiguration()
 conf.userContentController.addUserScript(WKUserScript(source: count, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 640), configuration: conf)
 let window = NSWindow(contentRect: web.frame, styleMask: [.titled], backing: .buffered, defer: false)
-window.title = "Slate page test"; window.level = .floating; window.contentView = web; window.center()
+window.title = "Slate page test"; window.contentView = web; window.center()
+// Out of the way of whoever is using the Mac: see-through, behind everything and deaf to the mouse. WebKit slows down a page it thinks
+// nobody can see, so tell it not to look. That also keeps the readings right when another window or a full-screen app covers this one.
+window.alphaValue = 0; window.ignoresMouseEvents = true; window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow))); window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+if web.responds(to: NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")) { web.setValue(false, forKey: "windowOcclusionDetectionEnabled") }
 var failed = 0
 
 func check(_ name: String, _ ok: Bool, _ detail: String) { print(ok ? "ok  " : "FAIL", name, "(\(detail))"); if !ok { failed += 1 } }
@@ -54,6 +58,6 @@ let move = "dispatchEvent(new PointerEvent('pointermove', { clientX: 500, client
     if live { await expect("and moves again", 45...1000, over: 1) }
 }
 NSApplication.shared.setActivationPolicy(.accessory)
-window.orderFrontRegardless()
+window.orderBack(nil)
 Task { @MainActor in await run(); print(failed > 0 ? "\(failed) failed" : "all passed"); exit(failed > 0 ? 1 : 0) }
 NSApplication.shared.run()
