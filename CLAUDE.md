@@ -59,7 +59,7 @@ Things that are easy to get wrong:
 
 ## Focus
 
-`leads()` in `app.js` picks the six threads at the top of Now, by the time since each last wanted the person, divided by the weights in `SLOW`. It only picks; the order inside each part is still status, then time. Other filters, searches and walls of six or fewer aren't split. In the code, `focus` is the opened thread and `lead` is this section.
+`leads()` in `app.js` returns up to three threads in display order for Now. Requests and failures from the past day take precedence over reviews. The rest of Now uses `current()`, with a three-day window for ordinary threads. Other filters and searches are never split. In the code, `focus` is the opened thread and `lead` is this section. Run `node tests/focus.js` to check the time boundaries.
 
 ## The glass
 

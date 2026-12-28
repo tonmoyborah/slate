@@ -39,25 +39,46 @@ const ptr = { x: W / 2, y: H / 2, on: 0, want: 0, mx: 0, my: 0 };
 // Done clears a tile from Slate only. It holds until the thread moves again: a new message, a new turn or a new request.
 const isDone = d => { const m = (prefs.done || {})[d.id]; return !!m && d.active <= m[0] + 1000 && (d.status === 'done' || d.status === 'idle' || d.since <= m[1] + 1000); };
 
+// A new request can arrive on a much older conversation.
+const activity = d => RANK[d.status] < 2 ? Math.max(d.active, d.since) : d.active;
+const current = (d, now) => d.status === 'working' ||
+  now - activity(d) < (d.task && d.status === 'done' ? DAY : 3 * DAY) && (!d.task || d.status !== 'idle');
+
 const FILTERS = [
-  ['now', 'Now', d => d.task ? RANK[d.status] < 3 || d.status === 'done' && Date.now() - d.active < DAY : Date.now() - d.active < 14 * DAY || RANK[d.status] < 3],
+  ['now', 'Now', d => current(d, Date.now())],
   ['needs', 'Needs you', d => d.status === 'needs' || d.status === 'failed'],
   ['working', 'Working', d => d.status === 'working'],
   ['done', 'Finished', d => d.status === 'done' && Date.now() - d.active < 14 * DAY],
   ['scheduled', 'Scheduled', d => !!d.task],
-  ['earlier', 'Earlier', d => !d.task && Date.now() - d.active >= 14 * DAY && RANK[d.status] >= 3],
+  ['earlier', 'Earlier', d => !d.task && !current(d, Date.now())],
   ['cleared', 'Done', null]];
-const EMPTY = { now: 'No threads from the last 14 days.', needs: 'Nothing is waiting on you.', working: 'No agents are running right now.', done: 'You have seen everything that finished.',
-  scheduled: 'No scheduled tasks have run.', earlier: 'No threads older than 14 days.', cleared: 'Tiles you mark done wait here.' };
+const EMPTY = { now: 'Nothing active in the last three days. Check Earlier or Scheduled.', needs: 'Nothing is waiting on you.', working: 'No agents are running right now.', done: 'You have seen everything that finished.',
+  scheduled: 'No scheduled tasks have run.', earlier: 'No older conversations.', cleared: 'Tiles you mark done wait here.' };
 const inFilter = (d, k) => k === 'cleared' ? isDone(d) : !isDone(d) && FILTERS.find(f => f[0] === k)[2](d);
 
 // ── focus: the few threads to look at first ──────────────────────────────
-// Ranked by how long ago each last wanted you. The clock runs slower for one that is waiting on you or has finished, so a question from
-// this morning beats a chat you left an hour ago. Threads that are only running or quiet count from the last time you wrote in them.
-const LEAD = 6, SLOW = { needs: 8, failed: 8, done: 4, working: 1, idle: 1 };
-const wanted = d => (Date.now() - (RANK[d.status] < 2 ? Math.max(d.active, d.since) : d.status === 'done' ? d.active : d.last?.at || 0)) / SLOW[d.status];
-/** Scheduled tasks run without you, so they only count when stuck. A short list needs no focus. */
-const leads = pool => new Set(pool.length > LEAD ? pool.filter(d => !d.task || RANK[d.status] < 2).sort((a, b) => wanted(a) - wanted(b)).slice(0, LEAD) : []);
+// Defer only this request. A new turn or status can need attention immediately.
+function deferred(d, now = Date.now()) {
+  const m = prefs.later?.[d.id];
+  return m && m.until > now && m.status === d.status && m.active === d.active && m.since === d.since;
+}
+function priority(d, now) {
+  if (now - activity(d) < DAY) {
+    if (d.status === 'needs') return 0;
+    if (d.status === 'failed') return 1;
+    if (d.status === 'done' && !d.task) return 2;
+  }
+  return Infinity;
+}
+function leads(pool, now = Date.now()) {
+  const ready = pool.filter(d => priority(d, now) < Infinity && !deferred(d, now));
+  // Keep reviews separate until every blocker has been handled or deferred.
+  const blockers = ready.filter(d => priority(d, now) < 2);
+  const batch = blockers.length ? blockers : ready;
+  batch.sort((a, b) => priority(a, now) - priority(b, now) ||
+    activity(b) - activity(a) || a.id.localeCompare(b.id));
+  return new Set(batch.slice(0, 3));
+}
 
 // ── feedback: haptics and optional sound ─────────────────────────────────
 let ac = null;
@@ -115,7 +136,9 @@ function arrange(refit = false) {
   const hay = d => `${d.title} ${maker(d)} ${d.folder} ${d.first?.text || ''} ${d.last?.text || ''} ${d.note} ${d.detail}`.toLowerCase();
   const pool = q.length ? all.filter(d => { const h = hay(d); return q.every(w => h.includes(w)); }) : all.filter(d => inFilter(d, filter));
   const lead = filter === 'now' && !q.length ? leads(pool) : new Set();
-  pool.sort((a, b) => lead.has(b) - lead.has(a) || RANK[a.status] - RANK[b.status] || b.active - a.active); shown = pool.map(d => d.id);
+  const rest = pool.filter(d => !lead.has(d));
+  rest.sort((a, b) => RANK[a.status] - RANK[b.status] || b.active - a.active);
+  shown = [...lead, ...rest].map(d => d.id);
 
   const spots = [], room = W - SIDE * 2; let end = TOP;
   /** Lays out the next `n` tiles in rows, from `end` down. */
@@ -125,9 +148,18 @@ function arrange(refit = false) {
     end += Math.ceil(n / cols) * (h + GAP);
   };
   wall.head = lead.size ? HEAD : 0;
-  if (lead.size) { sign(signs[0], end); end += HEAD; grid(lead.size, SIZE[Math.min(zoom + 1, SIZE.length - 1)]); end += 12; sign(signs[1], end); end += HEAD; } else signs.forEach(s => sign(s, null));
-  grid(shown.length - lead.size, SIZE[zoom]);
-  if (lead.size) { const rest = pool.slice(lead.size), n = rest.filter(d => RANK[d.status] < 2).length; put(signs[1].n, String(rest.length)); put(signs[1].needs, n ? `${n} ${n > 1 ? 'need' : 'needs'} you` : ''); }
+  sign(signs[0], lead.size ? end : null);
+  if (lead.size) {
+    put(signs[0].n, lead.values().next().value.status === 'done' ? 'Ready to review' : 'Needs action');
+    end += HEAD; grid(lead.size, SIZE[Math.min(zoom + 1, SIZE.length - 1)]); end += 12;
+  }
+  sign(signs[1], lead.size && rest.length ? end : null);
+  if (lead.size && rest.length) {
+    end += HEAD;
+    const n = rest.filter(d => RANK[d.status] < 2).length;
+    put(signs[1].n, String(rest.length)); put(signs[1].needs, n ? `${n} ${n > 1 ? 'need' : 'needs'} you` : '');
+  }
+  grid(rest.length, SIZE[zoom]);
 
   const on = new Set(shown), late = []; let moved = false;
   shown.forEach((id, i) => {
@@ -202,6 +234,7 @@ function detail() {
   if (d.note) block(d.status === 'failed' ? 'Why it stopped' : 'What it needs from you', d.note);
   if (d.runs) { const s = block('Runs'), r = el('div', 'runs'); for (const x of d.runs.slice(0, 12)) { const b = el('button'); b.type = 'button'; b.append(el('span', '', ago(x.at)), el('span', '', x.text || 'No summary')); b.onclick = () => launch(d, x.link); r.append(b); } s.append(r); }
   else if (d.status !== 'working' && (d.recap || d.detail)) block(`Where ${maker(d)} left it`, d.recap || d.detail);
+  laterButton(d);
   $('#f-open').hidden = !d.link && !d.resume; put($('#f-open span'), d.link ? 'Open in ' + maker(d) : 'Copy resume command'); put($('#f-hide'), isDone(d) ? 'Bring back' : 'Done'); $('#f-hide').hidden = d.status === 'working';
   const f = $('#focus'); f.hidden = false; f.style.width = Math.min(760, W - 80) + 'px'; f.style.maxHeight = H - 130 + 'px';
   const h = f.offsetHeight; box = { w: f.offsetWidth, h, x: W / 2, y: Math.max(TOP - 6 + h / 2, H * .5) };
@@ -223,6 +256,20 @@ function launch(d, link = d.link) {
 }
 function step(k) { const i = shown.indexOf(focus); if (i < 0 || !shown.length) return; const id = shown[(i + k + shown.length) % shown.length]; openUp(id, k > 0 ? W * .8 : W * .2, H / 2); reveal(id); }
 let undo = null;
+function laterButton(d) {
+  const b = $('#f-later');
+  b.hidden = isDone(d) || priority(d, Date.now()) === Infinity;
+  put(b, deferred(d) ? 'Restore to Focus' : 'Skip Focus 1h');
+}
+$('#f-later').onclick = () => {
+  const d = cards.get(focus).d, later = {};
+  for (const x of all) if (x !== d && deferred(x)) later[x.id] = prefs.later[x.id];
+  const skip = !deferred(d);
+  if (skip) later[d.id] = { until: Date.now() + DAY / 24, active: d.active, since: d.since, status: d.status };
+  keep('later', later); shut(); arrange();
+  toast(skip ? 'Skipped in Focus for one hour. Still on the wall.' : 'Eligible for Focus again.');
+};
+
 function finish(d) {
   if (d.status === 'working') return toast('Still working. Mark it done when it stops.');
   const c = cards.get(d.id), was = isDone(d);
@@ -234,7 +281,12 @@ function finish(d) {
   calm.matches ? go() : setTimeout(go, 150);
   toast(was ? 'Back on the wall' : 'Done. It returns if the thread moves again.', () => undo?.());
 }
-const badge = () => send('badge', { n: all.filter(d => d.status === 'needs' && !isDone(d)).length });
+let lastBadge;
+function badge() {
+  const n = all.filter(d => d.status === 'needs' && inFilter(d, 'now')).length;
+  if (n !== lastBadge) send('badge', { n });
+  lastBadge = n;
+}
 let toastT; function toast(t, back) { const e = $('#toast'); e.replaceChildren(t); if (back) { const b = el('button', '', 'Undo'); b.type = 'button'; b.onclick = back; e.append(b); } e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); }
 
 // ── input ────────────────────────────────────────────────────────────────
@@ -386,7 +438,9 @@ function lose() { glass = null; $('#gl').replaceWith($('#gl').cloneNode()); buil
 build(); scene(clamp(prefs.scene ?? 1, 0, SCENES.length - 1), 0, 0);
 function resized() { stir(); W = innerWidth; H = innerHeight; glass?.resize(W, H, Math.min(2, devicePixelRatio || 1)); arrange(); if (focus) detail(); measure(); }
 addEventListener('resize', resized); document.addEventListener('visibilitychange', () => { stir(); next(); }); resized();
-setInterval(() => { for (const c of cards.values()) if (c.on) fill(c); if (focus) put($('#f-status'), status(cards.get(focus).d)); bar(); }, 15000);
+setInterval(() => { for (const c of cards.values()) if (c.on) fill(c); if (focus) { const d = cards.get(focus).d; put($('#f-status'), status(d)); laterButton(d); }
+  if (!query) arrange(); else bar();
+  badge(); }, 15000);
 window.slate = { data: update, pace(p) { const back = p.front && !pace.front || p.seen && !pace.seen; pace = p; if (back) { stir(); if (!glass) build(); } next(); }, summon() { splash(W / 2, H + 60, .8); }, search() { shut(); $('#q').focus(); }, size, scene: i => scene(i, W / 2, H / 2), glass: () => glass };
 next();
 if (mac) send('ready'); else fetch('cards.json').then(r => r.json()).then(update).catch(() => update([]));
