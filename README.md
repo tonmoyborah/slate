@@ -93,7 +93,7 @@ Control-Option-Space also switches keyboard language on some Macs. If yours does
 ./build.sh          # builds build/Slate.app
 ```
 
-[CLAUDE.md](CLAUDE.md) explains how the code fits together. There are no dependencies.
+[CLAUDE.md](CLAUDE.md) explains how the code fits together. There are no dependencies. To send a change, start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
