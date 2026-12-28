@@ -13,3 +13,11 @@ jobs:
       - run: node --check web/app.js && node --check web/glass.js
       - run: ./tests/run.sh
       - run: ./build.sh --universal
+  # Measures drawing speed in a real window, which a busy shared runner can get wrong. A failure here shows up but doesn't fail the workflow.
+  page:
+    runs-on: macos-15
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: ./tests/page.sh
